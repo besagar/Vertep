@@ -53,7 +53,7 @@ function detail(i) {
   const s = S[i];
   $('#detail').innerHTML = `<div class="eyebrow">Шаг ${i + 1} из ${S.length}</div><h3>${esc(s.t)}</h3>
     <ol class="plain">${(s.do || []).map(d => `<li>${esc(d)}</li>`).join('')}</ol>
-    ${s.types.length ? `<p class="muted">Детали шага: ${s.types.map(t => `<a href="part.html?id=${encodeURIComponent(t)}">${esc(names.get(t) || t)}</a>`).join(', ')}</p>` : ''}
+    ${s.types.length ? `<p class="muted">Детали шага: ${[...new Map(s.types.map(t => [names.get(t) || t, t])).entries()].map(([n, t]) => `<a href="part.html?id=${encodeURIComponent(t)}">${esc(n)}</a>`).join(', ')}</p>` : ''}
     ${(s.sheets || []).map((t, k) => `<figure class="sheet"><div class="sheet-head"><div class="t"><span class="no">С${i + 1}${s.sheets.length > 1 ? '.' + (k + 1) : ''}</span><h3>Куда ставится: ${esc(names.get(t) || t)}</h3></div></div>
       <div class="sheet-body"><svg class="dw" id="asm-${k}" role="img" aria-label="Схема сборки"></svg></div></figure>`).join('')}
     ${(s.sheets || []).length ? `<p class="muted">${CAP}</p>` : ''}`;

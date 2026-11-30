@@ -258,7 +258,7 @@ const PRIM_TEXT = {
   corner:p => 'проём Ø' + fmt(p.r*2) + ' в углу',
   throne:p => { const e = ext(p.pts); return 'проём трона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]); },
   mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна и крышки — вырезы с края, спереди — под планки'; },
-  fmortise:(p, n) => { const e = ext(p.pts); return 'окна под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
+  fmortise:(p, n) => { const e = ext(p.pts); return 'окна под передние шипы панели ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   gmortise:(p, n) => { const e = ext(p.pts); return 'прорези под шипы фронтона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   pocket:(p, n) => 'канавка под пол глубиной ' + fmt(p.depth*10) + ' мм, с внутренней стороны' + (n > 1 ? ', ' + n + ' шт' : '')
 };

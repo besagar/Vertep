@@ -161,7 +161,7 @@ function splice(outline, poly) {
    o.crosses — поперечные вырезы {c — точка на оси, t — направление оси, L — полудлина}: щель с ними — одна фигура, без наложений. */
 function strokePoly(Q, w, capStart, capEnd, o) {
   o = o || {}; const r = w/2;
-  let q = Q;
+  let q = resample(Q, .5);   // на прямых участках оси нужны промежуточные точки: к ним встают поперечные вырезы и проёмы
   const n = q.length, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
   const dir = i => { const a = q[Math.max(0, i - 1)], c = q[Math.min(n - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx/l, dy/l]; };
   const X = (o.crosses || []).map(x => { let best = 0, bd = Infinity; q.forEach((p, i) => { const d = Math.hypot(p[0] - x.c[0], p[1] - x.c[1]); if (d < bd) { bd = d; best = i; } }); return Object.assign({s:S[best]}, x); });
@@ -559,7 +559,7 @@ function partTypes(M) {
     if (!o) { if (k) bySig.set(k, t); out.push(t); return; }
     o.aliases = (o.aliases || []).concat(t.id, t.aliases || []); o.parts = o.parts.concat(t.parts); o.qty += t.qty; o.area += t.area; o.len += t.len;
     o.name = o.name + ' и ' + t.name.charAt(0).toLowerCase() + t.name.slice(1); o.where = o.where + ' ' + t.where;
-    o.make = [`Выпилить ${o.qty} одинаковые заготовки ${o.size}${o.mat && MAT[o.mat] ? ' (' + MAT[o.mat].l.toLowerCase() + ')' : ''}.`].concat(o.make.slice(1)); });
+    o.make = [`Вырезать на ЧПУ ${o.qty} одинаковые заготовки ${o.size}${o.mat && MAT[o.mat] ? ' из ' + MAT[o.mat].l.toLowerCase().replace('фанера', 'фанеры') : ''} по файлу ${FILE(o.id)} из архива для станка. Размеры в файле в миллиметрах, 1:1.`].concat(o.make.slice(1)); });
   return out;
 }
 /* подпись заготовки: материал, размеры, вырезы, отверстия (саморезы — сборка, не считаются) */
@@ -743,6 +743,14 @@ function checks(M) {
   ok(mi.side >= 2.5 && mi.front >= 2.5 && mi.back >= 2, `Вырезы полов не подходят к краям: до боковины не меньше ${fmt(mi.side)}, до рампы — ${fmt(mi.front)}` + (mi.back < 1e8 ? `, проём в углу до заднего края — ${fmt(mi.back)}` : '') + ' (нужно 2,5).');
   const br = Math.min(M.FL.info.bridge, M.FU.info.bridge);
   ok(br >= 2 && mi.gap >= 2, `Каждый пол — одна доска: правее центра в рельсе разрыв ${fmt(br)}, без него середина пола выпала бы; самая узкая перемычка дерева между вырезами ${fmt(mi.gap)} (нужно не меньше 2).`);
+  { // все вырезы с чертежа есть в контуре, который идёт в файлы для станка и в 3D: на оси каждой щели и в центре проёма — пустота
+    const miss = [];
+    ['floor1', 'floor2', 'backL', 'backU', 'gableF'].forEach(id => { const p = M.parts.find(q => q.id === id), S = boardShape(p), sh = q => [q[0], q[1]];
+      p.face.prims.forEach(pr => { const ins = pl => { const L = plen(pl); return Array.from({length:41}, (_, i) => along(pl, (.05 + (L - .1)*i/40)/L)); };   // без самых концов: они лежат на кромке
+      const pts = pr.t === 'circle' ? [pr.c] : pr.t === 'stroke' ? ins(pr.pts) : [pr.pts.reduce((m, q) => [m[0] + q[0]/pr.pts.length, m[1] + q[1]/pr.pts.length], [0, 0])];
+        if (pr.role === 'pocket') return;
+        if (pts.some(q => solidAt(S, q[0], q[1], S.t/2))) miss.push(p.name + ': ' + (pr.k || pr.role)); }); });
+    ok(!miss.length, 'Все щели, вырезы и проёмы с чертежей есть в контурах для станка и в 3D' + (miss.length ? ` — нет: ${[...new Set(miss)].join('; ')}.` : '.')); }
   { // контур каждого пола — простой многоугольник: иначе станок и 3D получат перехлёст
     const cr = (o, a, b) => (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
     const X = (a, b, c, d) => { const d1 = cr(c, d, a), d2 = cr(c, d, b), d3 = cr(a, b, c), d4 = cr(a, b, d); return ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9)); };
