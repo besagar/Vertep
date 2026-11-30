@@ -201,15 +201,7 @@ footer{padding-block:32px 0;color:var(--ink-3);font-size:13px;display:grid;gap:6
 .spoiler>summary span{font-family:var(--f-mono);font-weight:400;font-size:13px;color:var(--ink-3)}
 .spoiler[open]>summary{margin-bottom:4px}
 section.tight{padding-top:8px}
-/* выбор конструкции и архивы */
-.titlebar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}
-.variant{display:inline-flex;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:3px;gap:3px}
-.vopt{display:grid;gap:1px;padding:6px 12px;border-radius:4px;text-decoration:none;color:var(--ink-2);line-height:1.25}
-.vopt b{font-weight:600;font-size:14px;color:var(--ink)}
-.vopt small{font-size:12px;color:var(--ink-3)}
-a.vopt:hover{background:var(--bg)}
-.vopt[aria-current="true"]{background:var(--ink)}
-.vopt[aria-current="true"] b{color:var(--bg)} .vopt[aria-current="true"] small{color:var(--line)}
+/* архив */
 .dls{display:flex;flex-wrap:wrap;gap:8px}
 .dl{display:grid;gap:1px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);text-decoration:none;color:var(--ink)}
 .dl b{font-weight:600;font-size:14px} .dl small{font-size:12px;color:var(--ink-3)}

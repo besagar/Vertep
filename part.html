@@ -20,7 +20,7 @@
 <div class="wrap">
 <header class="page" id="head">
   <div class="crumbs"><a href="parts.html">Детали</a> / <span id="crumb"></span></div>
-  <div class="titlebar"><h1 id="title">Деталь</h1><div id="variant"></div></div>
+  <h1 id="title">Деталь</h1>
   <p class="lede" id="where"></p>
   <div class="facts" id="facts"></div>
   <p class="stage-note" id="stage" hidden></p>
@@ -52,7 +52,7 @@
 const {$} = SITE, {fmt, esc, MAT, ORDER} = V;
 const M = V.model(180), types = V.partTypes(M), byId = new Map(types.flatMap(t => [[t.id, t]].concat((t.aliases || []).map(a => [a, t]))));
 let id = new URLSearchParams(location.search).get('id');
-const OLD = {bottom:'panel', ceiling:'panel', 'throne-base':'hatch-half', 'hatch-lid':'hatch-half', cleat:'side', rib:'panel', 'gable-bar':'gable-front'};   // старые адреса и детали брусковой версии
+const OLD = {bottom:'panel', ceiling:'panel', top:'panel', 'hatch-half':'throne-base', 'hatch-lid':'throne-base', cleat:'side', rib:'panel', 'gable-bar':'gable-front', 'top-fascia':'gable-front', frieze:'apron'};   // старые адреса карточек
 if (!byId.has(id) && OLD[id]) id = OLD[id];
 if (!byId.has(id)) id = ORDER[0];
 const t = byId.get(id), idx = types.indexOf(t), own = [t.id].concat(t.aliases || []);
@@ -67,7 +67,7 @@ const tier = V.STAGE.has(id) ? ['сцена: можно менять', V.STAGE_N
 if (tier) facts.push(tier[0]);
 $('#facts').innerHTML = facts.map(f => `<span class="chip">${esc(f)}</span>`).join('');
 if (tier) { $('#stage').textContent = tier[1]; $('#stage').hidden = false; }
-SITE.variant($('#variant')); SITE.banner($('#head'));
+SITE.banner($('#head'));
 const res = VD.part($('#sv-part'), id, false);
 $('#tables').innerHTML = (res.tables || []).map(SITE.tableHTML).join('');
 $('#make').innerHTML = t.make.map(s => `<li>${esc(s)}</li>`).join('');
@@ -78,7 +78,7 @@ const ids = t.parts.map(p => p.id);
 const view = VV.create($('#viewer'), {mode:'part', highlight: id === 'puppet' ? ['__none'] : ids});
 if (view) {
   view.R.orbit.theta = -.7; view.R.orbit.phi = .32;
-  if (id === 'hatch-half') { view.setLid(true); view.R.orbit.theta = -2.3; view.R.orbit.phi = .45; view.frame(['floor1', 'throneS']); }
+  if (id === 'throne-base') { view.R.orbit.theta = -2.3; view.R.orbit.phi = .45; view.frame(['floor1', 'throneS']); }
   else view.frame(ids.length ? ids.concat(['sideL','sideR']) : ['floor1','floor2']);
 }
 const prev = types[idx - 1], next = types[idx + 1];

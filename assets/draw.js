@@ -207,12 +207,13 @@ function buildFront(open) {
   ops.sort((a, b) => b.d - a.d).forEach(o => o.f());
   const bx0 = open ? -ts - dw : -ts, bx1 = open ? W + ts + dw : W + ts;
   S.line(bx0 - f*9.5, 0, bx1 + f*2, 0, 'ground', 'g');
-  S.dimV(L.y0 + dg, L.t1 - dg, bx0 - f*1.6, 'створка ' + fmt(M.dh), {from:bx0});
+  const yd = M.parts.find(p => p.id === 'doorL').b;
+  S.dimV(yd.y0, yd.y1, bx0 - f*1.6, 'створка ' + fmt(M.dh), {from:bx0});
   levelChain(S, L, bx0 - f*4.2, y => y === 0 ? bx0 : y === L.roof ? W/2 : -ts);
   let y = L.roof + f*1.8;
   S.dimH(0, W, y, 'сцена ' + fmt(W), {from:L.t1}); y += f*2.2;
   S.dimH(-ts, W + ts, y, 'корпус ' + fmt(M.Wout), {from:L.t1});
-  if (open) { y += f*2.2; S.dimH(bx0, bx1, y, 'с открытыми створками ' + fmt(bx1 - bx0), {from:L.t1 - dg}); S.dimH(bx0, -ts, L.y0 - f*1.8, 'створка ' + fmt(dw), {from:L.y0 + dg}); }
+  if (open) { y += f*2.2; S.dimH(bx0, bx1, y, 'с открытыми створками ' + fmt(bx1 - bx0), {from:L.t1 - dg}); S.dimH(bx0, -ts, L.y0 - f*1.8, 'створка ' + fmt(dw), {from:yd.y0}); }
   S.levels([{y:L.f1, label:'+' + fmt(L.f1) + ' пол нижней сцены', cls:'warm'}, {y:L.f2, label:'+' + fmt(L.f2) + ' пол верхней сцены', cls:'cold'},
     {y:L.t1, label:'+' + fmt(L.t1) + ' верх корпуса'}, {y:L.roof, label:'+' + fmt(L.roof) + ' верх фронтона', from:W/2}], bx1 + f*1.6, W + ts);
   return S;
@@ -253,6 +254,11 @@ const PRIM_TEXT = {
   arch:(p, n) => { const e = ext(p.pts); return 'арка-кулиса ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ', верх полукругом' + (n > 1 ? ', ' + n + ' шт' : ''); },
   eye:(p, n) => 'глазки Ø' + fmt(p.r*2) + (n > 1 ? ', ' + n + ' шт' : ''), 
   star:() => 'звезда насквозь, вершины в таблице',
+  rail:p => 'рельс — щель ' + fmt(p.w) + ' дугой от проёма до проёма, ось по таблице',
+  cross:(p, n) => 'поперечный вырез ' + fmt(Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1])) + ' × ' + fmt(p.w) + (n > 1 ? ', ' + n + ' шт' : ''),
+  entry:(p, n) => 'проём Ø' + fmt(p.r*2) + ' перед аркой, кукла заходит снизу' + (n > 1 ? ', ' + n + ' шт' : ''),
+  corner:p => 'проём Ø' + fmt(p.r*2) + ' в углу',
+  throne:p => { const e = ext(p.pts); return 'проём трона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]); },
   mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна и крышки — вырезы с края, спереди — под планки'; },
   fmortise:(p, n) => { const e = ext(p.pts); return 'окна под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   gmortise:(p, n) => { const e = ext(p.pts); return 'прорези под шипы фронтона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
@@ -279,26 +285,26 @@ const SPEC = {
     ['floor1','backL'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); xs.push(X(e.minU)); } });
     return {xs, ys}; }},
   panel:{rep:'bottom', view:'top', outline:FACE, ords:shapeOrds, notes:PANEL},
-  top:{rep:'top', view:'top', outline:FACE, ords:shapeOrds, notes:PANEL},
   'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => floorOrds(c), tables:c => floorTables(c, c.M.FL), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
   'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => floorOrds(c), tables:c => floorTables(c, c.M.FU), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
-  'hatch-half':{rep:'hatchLid', view:'top', ords:neighbourExtremes},
+  'throne-base':{rep:'throneBase', view:'top', ords:neighbourExtremes},
   'back-lower':{rep:'backL', view:'front', ords:c => backOrds(c)},
   'back-upper':{rep:'backU', view:'front', ords:c => backOrds(c)},
   apron:{rep:'apron', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
   frieze:{rep:'frieze', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
-  'top-fascia':{rep:'topFascia', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
   door:{rep:'doorL', view:'front', door:0, asm:c => { const xs = [], ys = [];
     c.nbs.filter(n => n.q.name === 'Петля створки' && n.front).forEach(n => { const e = ext(n.poly); ys.push({y:(e.minV[1] + e.maxV[1])/2, from:e.minU[0]}); });
     c.feats.forEach(ft => { xs.push(X(ft.c)); ys.push(Y(ft.c)); }); return {xs, ys}; }},
-  'gable-front':{rep:'gableF', view:'front', outline:FACE, ords:c => { const xs = [], ys = [], st = c.prims.find(p => p.k === 'star'), G = c.M.gable, f = c.fc;
+  'gable-front':{rep:'gableF', view:'front', outline:FACE, ords:c => { const xs = [], ys = [], st = c.prims.find(p => p.k === 'star'), G = c.M.gable, g = q => c.fc([q[0], q[1] + c.M.gableHb]);
     if (st) { const e = ext(st.pts); xs.push(X(e.maxV)); ys.push(Y(e.maxV)); }
-    ys.push(Y(f([0, G.h1])), Y(f([0, 0]))); xs.push(X(f([G.a/2, G.h1 + G.s2])), X(f([G.a, G.h1])));
-    c.outline.filter(q => q[1] < .01).forEach(q => xs.push(X(q))); return {xs, ys}; },
-    notes:tabNote((a, b, n) => `шипы ${a} × ${b}, входят в прорези крышки, ${n} шт`, 'tab'),
+    ys.push(Y(g([0, G.h1])), Y(g([0, 0]))); xs.push(X(g([G.a/2, G.h1 + G.s2])), X(g([G.a, G.h1])));
+    const hb = g([0, 0])[1]; c.outline.filter(q => q[1] < hb + .01).forEach(q => { xs.push(X(q)); ys.push(Y(q)); });
+    c.prims.filter(p => p.k === 'fmortise').forEach(p => { const e = ext(p.pts); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(e.maxV)); });
+    return {xs, ys}; },
+    notes:FASC,
     asm:c => { const xs = [], ys = []; c.nbs.forEach(n => { const e = ext(n.poly); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.maxV)); }); return {xs, ys}; },
-    tables:c => { const st = c.prims.find(p => p.k === 'star'), G = c.M.gable;
-      return [{title:'Контур, левая половина (x, y от базового угла): соединить плавной линией, правая — зеркально', cols:['№','x','y'], rows:G.half.map((q, i) => [i + 1].concat(c.fc(q).map(fmt)))}]
+    tables:c => { const st = c.prims.find(p => p.k === 'star'), G = c.M.gable, g = q => c.fc([q[0], q[1] + c.M.gableHb]);
+      return [{title:'Контур кокошника, левая половина (x, y от базового угла): соединить плавной линией, правая — зеркально', cols:['№','x','y'], rows:G.half.map((q, i) => [i + 1].concat(g(q).map(fmt)))}]
         .concat(st ? [{title:'Вершины звезды (x, y от базового угла), обходить по порядку', cols:['№','x','y'], rows:st.pts.map((q, i) => [i + 1, fmt(q[0]), fmt(q[1])])}] : []); }}
 };
 function floorOrds(c) {
@@ -308,6 +314,7 @@ function floorOrds(c) {
     else if (p.t === 'stroke' && p.k !== 'lock') { const e = ext(p.pts), last = p.pts[p.pts.length - 1];
       xs.push(X(p.pts[0]), X(last), X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(last), Y(e.minU), Y(e.maxU)); }
     else if (p.k === 'lock') { xs.push(X(p.pts[0]), X(p.pts[p.pts.length - 1])); ys.push(Y(p.pts[1]), Y(p.pts[p.pts.length - 1])); }
+    else if (p.t === 'circle') { xs.push(X(p.c)); ys.push(Y(p.c)); }
   });
   c.nbs.filter(n => n.front).forEach(n => { const e = ext(n.poly); ys.push(Y(e.minV)); if (n.q.cat === 'decor') ys.push(Y(e.maxV)); });
   return {xs, ys};

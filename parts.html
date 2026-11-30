@@ -20,13 +20,13 @@
 <div class="wrap">
 <header class="page" id="head">
   <div class="eyebrow">Детали и раскрой</div>
-  <div class="titlebar"><h1>Детали</h1><div id="variant"></div></div>
+  <h1>Детали</h1>
   <p class="lede">Здесь только заготовки: каждая карточка открывает чертёж детали — что вырезать. Всё фанерное режется на ЧПУ по файлам из архива ниже. Куда что ставится — на странице «Сборка», по шагам. Одинаковые детали собраны в одну карточку.</p>
   <div class="stats" id="stats"></div>
 </header>
 <div id="groups"></div>
 <section>
-  <div class="sec-head"><h2>Файлы</h2><p>Контуры всех фанерных заготовок для станка (DXF и SVG, 1:1 в миллиметрах), 3D-модель и листы чертежей. Архивы собраны по размерам v0.1.</p></div>
+  <div class="sec-head"><h2>Файлы</h2><p>Контуры всех фанерных заготовок для станка (DXF и SVG, 1:1 в миллиметрах), 3D-модель и листы чертежей. Архив собран по размерам v0.2.</p></div>
   <div class="dls" id="dls"></div>
 </section>
 <section>
@@ -45,7 +45,7 @@
 (function () {
 'use strict';
 const {$} = SITE, {fmt, esc, MAT} = V;
-SITE.variant($('#variant')); SITE.banner($('#head'));
+SITE.banner($('#head'));
 const M = V.model(180), types = V.partTypes(M), cd = V.cutData(M), byId = new Map(types.flatMap(t => [[t.id, t]].concat((t.aliases || []).map(a => [a, t]))));
 $('#stats').innerHTML = [[String(cd.count), 'деталей из дерева'], [String(cd.types.length), 'разных'], [`${Math.round(cd.kg)} кг`, 'корпус с фронтоном']]
   .map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');

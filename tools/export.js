@@ -1,12 +1,11 @@
 /* Архив для станка и печати: node tools/export.js <папка сайта> <имя архива>
-   Берёт модель из <папка сайта>/assets/core.js (и чертежи из draw.js) с размерами v0.1 и пишет:
+   Берёт модель из <папка сайта>/assets/core.js (и чертежи из draw.js) с размерами v0.2 и пишет:
      dxf/      — контуры фанерных заготовок 1:1 в миллиметрах (слои CUT, CUT_INNER, POCKET)
      svg/      — те же контуры в SVG 1:1 (мм)
      3d/       — модель ящика в OBJ (мм, створки закрыты)
      chertezhi/ — листы чертежей с размерами (SVG, открываются в браузере)
      README.txt — что где, сколько штук, из чего
-   Геометрию заготовки (контур, дыры, канавки) строит boardShape из основной модели (assets/core.js в корне),
-   поэтому для брусковой версии используется та же функция. */
+   Геометрию заготовки (контур, дыры, канавки) строит boardShape из основной модели (assets/core.js в корне). */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), SITE = path.resolve(process.argv[2] || ROOT), NAME = process.argv[3] || 'vertep';
@@ -184,7 +183,7 @@ sheets.forEach(([f, title, S]) => fs.writeFileSync(path.join(base, 'chertezhi', 
 const pad = (s, n) => String(s) + ' '.repeat(Math.max(1, n - String(s).length));
 const readme = [
   `Вертепный ящик — ${V.VARIANT === 'shipy' ? 'корпус на шипах (фанера 10 мм, ЧПУ)' : 'корпус на брусках (фанера 9 мм, бруски, саморезы)'}`,
-  `Размеры по умолчанию (v0.1): ширина сцены ${V.P.W} см, глубина ${V.P.D} см, корпус ${V.fmt(M.Wout)} × ${V.fmt(M.Dc)} × ${V.fmt(M.Hc)} см.`,
+  `Размеры по умолчанию (v0.2): ширина сцены ${V.P.W} см, глубина ${V.P.D} см, корпус ${V.fmt(M.Wout)} × ${V.fmt(M.Dc)} × ${V.fmt(M.Hc)} см.`,
   'Сайт с 3D-моделью и пошаговой сборкой: https://besagar.github.io/Vertep/',
   '',
   'dxf/        контуры фанерных заготовок, 1:1, миллиметры. Слои:',
