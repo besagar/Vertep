@@ -248,13 +248,10 @@ const VIEW = {
   inner:p => ({o:[p.b.x1, p.b.y0, p.b.z0], U:[0,0,1], V:[0,1,0], N:[1,0,0]})
 };
 const PRIM_TEXT = {
-  lobe:(p, n) => 'щель-петля ' + fmt(p.w) + ' от кулисы' + (n > 1 ? ', ' + n + ' шт' : '') + ', ось по таблице',
-  hook:(p) => 'щель ' + fmt(p.w) + ' от кулисы, ось по таблице',
-  hatch:(p) => { const e = ext(p.pts); return 'проём ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ': слева трон, справа люк'; },
   arch:(p, n) => { const e = ext(p.pts); return 'арка-кулиса ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ', верх полукругом' + (n > 1 ? ', ' + n + ' шт' : ''); },
   eye:(p, n) => 'глазки Ø' + fmt(p.r*2) + (n > 1 ? ', ' + n + ' шт' : ''), 
   star:() => 'звезда насквозь, вершины в таблице',
-  rail:p => 'рельс — щель ' + fmt(p.w) + ' от арки до арки, правее центра разрыв, оси по таблицам',
+  rail:p => 'рельс — щель ' + fmt(p.w) + ': прямые участки, углы скруглены R' + fmt(V.T.rail.fillet) + ', правее центра разрыв ' + fmt(V.T.brk.gap),
   'throne-rail':p => 'щель от трона к рельсу',
   cross:(p, n) => 'поперечный вырез ' + fmt(Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1])) + ' × ' + fmt(p.w) + (n > 1 ? ', ' + n + ' шт' : ''),
   entry:(p, n) => 'проём Ø' + fmt(p.r*2) + ' на рельсе у арки' + (n > 1 ? ', ' + n + ' шт' : ''),
@@ -286,8 +283,8 @@ const SPEC = {
     ['floor1','backL'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); xs.push(X(e.minU)); } });
     return {xs, ys}; }},
   panel:{rep:'bottom', view:'top', outline:FACE, ords:shapeOrds, notes:PANEL},
-  'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => floorOrds(c), tables:c => floorTables(c, c.M.FL), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
-  'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => floorOrds(c), tables:c => floorTables(c, c.M.FU), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
+  'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => floorOrds(c, c.M.FL), extra:(S, c) => railAxis(S, c, c.M.FL), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
+  'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => floorOrds(c, c.M.FU), extra:(S, c) => railAxis(S, c, c.M.FU), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
   'throne-base':{rep:'throneBase', view:'top', ords:neighbourExtremes},
   'back-lower':{rep:'backL', view:'front', ords:c => backOrds(c)},
   'back-upper':{rep:'backU', view:'front', ords:c => backOrds(c)},
@@ -308,16 +305,15 @@ const SPEC = {
       return [{title:'Контур кокошника, левая половина (x, y от базового угла): соединить плавной линией, правая — зеркально', cols:['№','x','y'], rows:G.half.map((q, i) => [i + 1].concat(g(q).map(fmt)))}]
         .concat(st ? [{title:'Вершины звезды (x, y от базового угла), обходить по порядку', cols:['№','x','y'], rows:st.pts.map((q, i) => [i + 1, fmt(q[0]), fmt(q[1])])}] : []); }}
 };
-function floorOrds(c) {
-  const xs = [], ys = [];
-  c.prims.forEach(p => {
-    if (p.t === 'poly') { const e = ext(p.pts); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(e.maxV)); }
-    else if (p.t === 'stroke' && p.k !== 'lock') { const e = ext(p.pts), last = p.pts[p.pts.length - 1];
-      xs.push(X(p.pts[0]), X(last), X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(last), Y(e.minU), Y(e.maxU)); }
-    else if (p.k === 'lock') { xs.push(X(p.pts[0]), X(p.pts[p.pts.length - 1])); ys.push(Y(p.pts[1]), Y(p.pts[p.pts.length - 1])); }
-    else if (p.t === 'circle') { xs.push(X(p.c)); ys.push(Y(p.c)); }
-  });
-  c.nbs.filter(n => n.front).forEach(n => { const e = ext(n.poly); ys.push(Y(e.minV)); if (n.q.cat === 'decor') ys.push(Y(e.maxV)); });
+/* ось рельса построением: ломаная по вершинам из модели (на детали углы скруглены) */
+function railAxis(S, c, F) { S.pline(F.info.verts.map(c.fc), 'axis', null, 'g'); }
+/* пол: только вершины оси рельса, центры вырезов, концы у разрыва, центры проёмов и углы проёма трона */
+function floorOrds(c, F) {
+  const xs = [], ys = [], q = p => c.fc(p);
+  F.info.marks.forEach(p => { const u = q(p); xs.push(X(u)); ys.push(Y(u)); });
+  F.info.edgeX.forEach(x => xs.push(X(q([x, F.info.verts[0][1]]))));
+  F.info.holes.forEach(h => { const u = q(h.c); xs.push(X(u)); ys.push(Y(u)); });
+  c.prims.filter(p => p.k === 'throne').forEach(p => { const e = ext(p.pts); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(e.maxV)); });
   return {xs, ys};
 }
 function floorTables(c, F) {
@@ -394,6 +390,7 @@ function buildPart(type, thumb, mode) {
   if (!asm && (type === 'floor-lower' || type === 'floor-upper')) { const F = type === 'floor-lower' ? M.FL : M.FU; F.info.tables.forEach(t => t.pts.forEach(q => { const c = uv(faceW(p, q[0], q[1])); S.circ(c[0], c[1], f*.14, 'cl-pt', 'g'); })); }
   S.datum(0, 0);
   const ctx = {M, p, w, h, nbs, prims, feats, featPolys, outline, hidden:hid, nb:id => nbs.find(n => n.q.id === id), fc:q => [q[0] - su, q[1] - sv]};
+  if (sp.extra && !asm) sp.extra(S, ctx);
   const of = asm ? (sp.asm || neighbourExtremes) : sp.ords, o = of ? of(ctx) : {xs:[], ys:[]};
   const inside = (q, axis) => axis === 'x' ? q.x > .01 && q.x < w - .01 : q.y > .01 && q.y < h - .01;
   const ymin = S.ordX(o.xs.filter(q => inside(q, 'x')), -f*1.4), xmin = S.ordY(o.ys.filter(q => inside(q, 'y')), -f*1.4);

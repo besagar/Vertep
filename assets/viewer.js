@@ -205,7 +205,7 @@ function create(host, opts) {
     if (box.isEmpty()) return; const c = new THREE.Vector3(), s = new THREE.Vector3(); box.getCenter(c); box.getSize(s);
     R.orbit.target.copy(c); R.orbit.r = Math.max(120, Math.max(s.x, s.y, s.z)*2.6); placeCam();
   }
-  function animPup(t) { const o = R.pups.get('pu1'); if (!o) return; const k = .02 + .96*(1 - Math.cos(t/1000*.6))/2, q = V.along(R.M.FU.info.hook, k); o.position.set(q[0], 0, -q[1]); }
+  function animPup(t) { const o = R.pups.get('pu1'); if (!o) return; const k = .02 + .96*(1 - Math.cos(t/1000*.6))/2, q = V.along(R.M.FU.info.strokes[0], k); o.position.set(q[0], 0, -q[1]); }   // пастух ходит по левой части рельса, до разрыва
   /* люк: крышка и подвижное крыло петли откидываются вместе, цикл 4 с */
   function setLidAngle(deg) { R.objs.forEach(o => { if (o.userData.part.lidHinged) o.rotation.x = -deg*Math.PI/180; }); R.need = true; }
   function animLid(t) { const k = (t/1000) % 4, e = q => q*q*(3 - 2*q); setLidAngle(100*(k < 1.2 ? e(k/1.2) : k < 2.2 ? 1 : k < 3.4 ? 1 - e((k - 2.2)/1.2) : 0)); }

@@ -11,7 +11,7 @@ const DEF = {W:58, D:28.8, hStand:85, hG:10, hV:28, hB:10, hA:27, hRoof:18, slot
    arch — арки задника (ширина, высота, отступ от боковины); hole — проёмы Ø8 у арок и в углу; railF — ближайшая к зрителю точка дуги;
    cross — длина поперечных вырезов; throne — проём трона; hVal2 — насколько фронтон опускается ниже крышки */
 const T = {ts:1.0, tf:1.0, tp:0.6, td:0.6, tr:0.6, tg:0.6, gr:0.2, tab:6, tabM:3, hVal:0, hVal2:4, head:4, dg:0.3,
-  arch:{w:10, h:18, m:5}, hole:8, holeBack:2.5, corner:2.5, railF:{lower:9.5, upper:8}, cross:10, crossK:[.25, .41, .66, .78], brk:{at:.575, gap:3}, throne:{w:10, d:8, back:3}};
+  arch:{w:10, h:18, m:5}, hole:8, holeBack:2.5, corner:2.5, railF:{lower:9.5, upper:8}, cross:10, brk:{gap:3}, rail:{half:11, fillet:3, brk:4, crossL:5, crossR:8.5}, throne:{w:10, d:8, back:3}};
 const RANGES = [
   ['W','ширина сцены',50,100,1], ['D','глубина сцены',25,45,0.2], ['hStand','подставка',40,110,1],
   ['hG','зона руки Г (низ)',8,26,0.5], ['hV','нижняя сцена В',20,45,0.5], ['hB','зона руки Б (пояс)',8,26,0.5],
@@ -63,32 +63,46 @@ function along(pts, k) {
 }
 /* точки через step по длине (для таблиц разметки) */
 function stations(pts, step) { const L = plen(pts), n = Math.max(1, Math.round(L/step)), o = []; for (let i = 0; i <= n; i++) o.push(along(pts, i/n)); return o; }
-/* Рельсы по картонному макету. Рельс — щель от заднего края под левой аркой до заднего края под правой: кукла заходит
-   из-за задника через арку. Правее центра в рельсе разрыв — перемычка, без неё середина пола выпала бы.
-   Низ: на рельсе у каждой арки большой проём Ø8, от проёма трона к рельсу идёт своя щель, поперёк рельса — четыре выреза,
-   в левом переднем углу ещё проём Ø8. Верх: только рельс с разрывом, проёмов нет. */
+/* Рельсы по картонному макету, простой формой: прямые участки со скруглениями R3 по углам.
+   Рельс идёт от заднего края под левой аркой прямо вперёд, наискось к рампе, вдоль рампы, наискось и назад под правую арку:
+   кукла заходит из-за задника через арку. Правее центра разрыв — перемычка, без неё середина пола выпала бы.
+   Низ: на рельсе у каждой арки проём Ø8, от проёма трона к рельсу своя щель, четыре поперечных выреза, проём Ø8 в левом
+   переднем углу. Верх: только рельс с разрывом. */
+/* ломаная со скруглёнными углами: прямые участки и дуги радиуса rad */
+function filletPath(vs, rad, n = 8) {
+  const o = [vs[0]];
+  for (let i = 1; i < vs.length - 1; i++) {
+    const a = vs[i - 1], b = vs[i], c = vs[i + 1], u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
+    const ang = Math.acos(Math.max(-1, Math.min(1, (u[0]*v[0] + u[1]*v[1])/(lu*lv)))), d = Math.min(rad/Math.tan(ang/2), lu/2, lv/2);
+    if (ang > Math.PI - 1e-6) { o.push(b); continue; }
+    const p1 = [b[0] + u[0]/lu*d, b[1] + u[1]/lu*d], p2 = [b[0] + v[0]/lv*d, b[1] + v[1]/lv*d], rr = d*Math.tan(ang/2);
+    const bis = [u[0]/lu + v[0]/lv, u[1]/lu + v[1]/lv], lb = Math.hypot(...bis), C = [b[0] + bis[0]/lb*rr/Math.sin(ang/2), b[1] + bis[1]/lb*rr/Math.sin(ang/2)];
+    let a1 = Math.atan2(p1[1] - C[1], p1[0] - C[0]), a2 = Math.atan2(p2[1] - C[1], p2[0] - C[0]); while (a2 - a1 > Math.PI) a2 -= 2*Math.PI; while (a1 - a2 > Math.PI) a2 += 2*Math.PI;
+    for (let k = 0; k <= n; k++) { const t = a1 + (a2 - a1)*k/n; o.push([C[0] + rr*Math.cos(t), C[1] + rr*Math.sin(t)]); }
+  }
+  o.push(vs[vs.length - 1]); return o;
+}
 function floorPrims(which) {
-  const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, r = w/2, A = T.arch, R = T.hole/2, lower = which === 'lower';
-  const prims = [], info = {strokes:[], cross:[], exits:[], tables:[], holes:[]};
-  const xa = A.m + A.w/2, xb = W - xa, zh = Dp - T.holeBack - R, zf = T.railF[which];
-  // от края прямо вперёд до проёма, наискось к рампе, вдоль рампы, наискось и назад к краю
-  const xL = W/2 - .16*W, xR = W/2 + .16*W, dL = [(xa + xL)/2, (zh + zf + 1)/2], dR = [(xb + xR)/2, (zh + zf + 1)/2];
-  const full = spline([[xa, Dp], [xa, zh], dL, [xL, zf + 1], [W/2, zf], [xR, zf + 1], dR, [xb, zh], [xb, Dp]]);
+  const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, r = w/2, A = T.arch, R = T.hole/2, lower = which === 'lower', G = T.rail;
+  const prims = [], info = {strokes:[], cross:[], exits:[], tables:[], holes:[], marks:[]};
+  const xa = A.m + A.w/2, xb = W - xa, zh = Dp - T.holeBack - R, zf = T.railF[which], xL = W/2 - G.half, xR = W/2 + G.half;
+  const V6 = [[xa, Dp], [xa, zh], [xL, zf], [xR, zf], [xb, zh], [xb, Dp]];
+  const full = filletPath(V6, G.fillet);
   const cum = [0]; for (let i = 1; i < full.length; i++) cum.push(cum[i - 1] + Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]));
   const Lt = cum[cum.length - 1], pt = s => { let i = 1; while (i < full.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1])/(cum[i] - cum[i - 1] || 1); return [full[i - 1][0] + (full[i][0] - full[i - 1][0])*t, full[i - 1][1] + (full[i][1] - full[i - 1][1])*t]; };
+  const sOf = q => { let best = 0, bd = Infinity; for (let i = 1; i < full.length; i++) { const a = full[i - 1], b = full[i], dx = b[0] - a[0], dy = b[1] - a[1], l = dx*dx + dy*dy, t = l ? Math.max(0, Math.min(1, ((q[0] - a[0])*dx + (q[1] - a[1])*dy)/l)) : 0, d = Math.hypot(a[0] + dx*t - q[0], a[1] + dy*t - q[1]); if (d < bd) { bd = d; best = cum[i - 1] + Math.sqrt(l)*t; } } return best; };
   const sub = (s0, s1) => [pt(s0)].concat(full.filter((_, i) => cum[i] > s0 + 1e-6 && cum[i] < s1 - 1e-6), [pt(s1)]);
-  const tan = s => { const a = pt(Math.max(0, s - .3)), b = pt(Math.min(Lt, s + .3)), l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0])/l, (b[1] - a[1])/l]; };
-  const sB = T.brk.at*Lt, sL = sB - T.brk.gap/2 - r, sR = sB + T.brk.gap/2 + r;
+  const sB = sOf([W/2 + G.brk, zf]), sL = sB - T.brk.gap/2 - r, sR = sB + T.brk.gap/2 + r;
   const left = sub(0, sL), right = sub(sR, Lt).reverse(), gL = which + '-railL', gR = which + '-railR';
-  const crossK = lower ? T.crossK : [];
-  const crosses = crossK.map(k => { const s = k*Lt; return {s, c:pt(s), t:tan(s), L:T.cross/2, side:0}; });
-  // щель от трона: от рельса назад до переднего края проёма трона (одна сторона), проём трона сливается с ней в одну фигуру
-  const tw = T.throne.w, td = T.throne.d, tz = Dp - T.throne.back - td/2, sC = Lt/2, cC = pt(sC);
-  if (lower) crosses.push({s:sC, c:cC, t:[1, 0], L:tz - td/2 - cC[1], side:1, k:'throne-rail'});
-  const own = x => x.s < sB ? 'L' : 'R';
+  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0])/l, (b[1] - a[1])/l]; };
+  // поперечные вырезы: посреди наклонных участков и на прямой у рампы — левее щели трона и правее разрыва
+  const mid = (a, b) => [(a[0] + b[0])/2, (a[1] + b[1])/2];
+  const crosses = lower ? [[mid(V6[1], V6[2]), unit(V6[1], V6[2])], [[W/2 - G.crossL, zf], [1, 0]], [[W/2 + G.crossR, zf], [1, 0]], [mid(V6[3], V6[4]), unit(V6[3], V6[4])]]
+    .map(([c, t]) => ({s:sOf(c), c, t, L:T.cross/2, side:0})) : [];
+  const tw = T.throne.w, td = T.throne.d, tz = Dp - T.throne.back - td/2;
+  if (lower) crosses.push({s:sOf([W/2, zf]), c:[W/2, zf], t:[1, 0], L:tz - td/2 - zf, side:1, k:'throne-rail'});
+  const own = x => x.s < sB ? 'L' : 'R', flip = x => Object.assign({}, x, {t:[-x.t[0], -x.t[1]], side:-x.side});
   const bulges = lower ? {L:[{c:[xa, zh], R}], R:[{c:[xb, zh], R}]} : {L:[], R:[]};
-  // у правой части направление обратное: поперечные вырезы переводим в её направление
-  const flip = x => Object.assign({}, x, {t:[-x.t[0], -x.t[1]], side:-x.side});
   prims.push({t:'stroke', pts:left, w, role:'slot', k:'rail', group:gL, crosses:crosses.filter(x => own(x) === 'L'), bulges:bulges.L});
   prims.push({t:'stroke', pts:right, w, role:'slot', k:'rail', group:gR, crosses:crosses.filter(x => own(x) === 'R').map(flip), bulges:bulges.R});
   info.strokes.push(left, right);
@@ -97,8 +111,10 @@ function floorPrims(which) {
     const a = x.side > 0 ? x.c : [x.c[0] - n[0]*x.L, x.c[1] - n[1]*x.L], b = [x.c[0] + n[0]*x.L, x.c[1] + n[1]*x.L];
     prims.push({t:'stroke', pts:[a, b], w, role:'slot', k:x.k || 'cross', member:g});
     info.cross.push(x.k ? [a, [x.c[0] + n[0]*(x.L - 3), x.c[1] + n[1]*(x.L - 3)]] : [a, b]); });
-  Object.assign(info, {arc:full, hook:full, exits:[xa, xb], bridge:Math.hypot(left[left.length - 1][0] - right[right.length - 1][0], left[left.length - 1][1] - right[right.length - 1][1]) - w});
-  info.tables.push({title:'Ось рельса, левая часть: точки через 3 см от заднего края', pts:stations(left, 3)}, {title:'Ось рельса, правая часть: точки через 3 см от заднего края', pts:stations(right, 3)});
+  // что ставить координатами на чертеже: вершины оси, центры вырезов, концы у разрыва
+  info.marks = V6.slice(1, 5).concat(crosses.map(x => x.c), [left[left.length - 1], right[right.length - 1]]);
+  info.edgeX = [xa, xb];
+  Object.assign(info, {arc:full, hook:full, exits:[xa, xb], verts:V6, bridge:Math.hypot(left[left.length - 1][0] - right[right.length - 1][0], left[left.length - 1][1] - right[right.length - 1][1]) - w});
   if (lower) {
     const c = [T.corner + R, T.corner + R]; prims.push({t:'circle', c, r:R, role:'hole', k:'corner'}); info.holes.push({c, r:R});
     prims.push({t:'poly', pts:rectPts(W/2 - tw/2, tz - td/2, W/2 + tw/2, tz + td/2), role:'hatch', k:'throne', member:gL, merge:true});
@@ -485,11 +501,11 @@ function typeInfo(M) {
     panel: {name:'Панель корпуса', note:'дно, потолок, крышка', view:'Вид сверху, передний край внизу.',
       where:'Три одинаковые панели: дно (стоит на подставке), потолок нижней сцены и крышка корпуса. По три шипа с каждого конца проходят боковины насквозь, ещё три спереди — фартук (у дна), пояс (у потолка) или нижнюю полосу фронтона (у крышки).',
       make:[CNC('panel', 'фанеры 10 мм') + ' Нужно 3 шт.', `Боковые шипы ${tb} × ${tl} мм длиной в толщину боковины, передние — длиной в толщину планки (${fmt(T.tp*10)} мм). После сборки торцы шипов выходят заподлицо.`]},
-    'floor-lower': {name:'Пол нижней сцены', note:'рельс, проёмы, щель от трона', view:'Вид сверху, передний край (зритель) внизу, задний край со стороны кукловодов вверху. Ось рельса — штрихпунктир.',
+    'floor-lower': {name:'Пол нижней сцены', note:'рельс, проёмы, щель от трона', view:'Вид сверху, передний край (зритель) внизу, задний край со стороны кукловодов вверху. Ось рельса — штрихпунктир, вершины оси — координатами.',
       where:`Пол дворца Ирода, по картонному макету. Рельс — щель от заднего края под левой аркой до заднего края под правой: кукла заходит из-за задника через арку. Сразу за аркой рельс проходит через большой проём Ø${hd} мм, дальше идёт наискось к рампе, вдоль неё и наискось обратно. Правее центра в рельсе разрыв ${fmt(T.brk.gap)} см: без него середина пола выпала бы. От проёма трона ${fmt(th.w)} × ${fmt(th.d)} у задника к рельсу идёт своя щель. Поперёк рельса — четыре выреза по ${fmt(T.cross)} см. В левом переднем углу ещё один проём Ø${hd} мм. Края пола заходят в канавки боковин, пол задвигается сзади до упора в фартук.`,
       make:[CNC('floor-lower', 'фанеры 10 мм'),
         `Пол шире сцены на две канавки: по ${gr} мм с каждой стороны заходит в боковину. По ширине — без зазора, иначе с одной стороны в канавке останется меньше. Посадку по толщине подобрать так, чтобы пол задвигался от руки.`,
-        'Вырезы — по картонному макету, их можно поменять. Оси рельса есть и в таблицах ниже.',
+        'Вырезы — по картонному макету, их можно поменять. Ось рельса — прямые участки между вершинами с чертежа, углы скруглены R3.',
         'Прошкурить края щелей и проверить, что шкант Ø1 проходит по всему рельсу, поперечным вырезам и щели от трона без заеданий.']},
     'floor-upper': {name:'Пол верхней сцены', note:'рельс с разрывом', view:'Вид сверху, передний край (зритель) внизу, задний край вверху. Ось рельса — штрихпунктир.',
       where:`Пол «неба». Один рельс от арки до арки, как на макете, без проёмов: от заднего края под левой аркой к рампе и назад под правую арку. Правее центра разрыв ${fmt(T.brk.gap)} см, как на нижнем полу: без него середина пола выпала бы, поэтому кукла доходит до разрыва и возвращается. Края заходят в канавки боковин, пол задвигается сзади до упора в пояс.`,
@@ -700,7 +716,7 @@ function checks(M) {
   ok(P.handle <= P.hG - 2, `Рукоятка ${fmt(P.handle)} помещается в зону руки Г (${fmt(P.hG)}), запас ${fmt(P.hG - P.handle)}.`);
   ok(P.handle <= P.hB - 2, `Рукоятка ${fmt(P.handle)} помещается в зону руки Б (${fmt(P.hB)}), запас ${fmt(P.hB - P.handle)}.`);
   const cl = P.hV - T.hVal - P.figH, cu = P.hA - T.hVal2 - P.figH;
-  ok(cl >= 8, `Нижняя сцена: над головой куклы до ламбрекена ${fmt(cl)} (нужно не меньше 8).`);
+  ok(cl >= 8, `Нижняя сцена: над головой куклы до пояса ${fmt(cl)} (нужно не меньше 8).`);
   ok(cu >= 8, `Верхняя сцена: над головой куклы до фриза ${fmt(cu)} (нужно не меньше 8).`);
   // вырезы полов — из того же контура, что идёт в файлы для станка
   const Dp = D + T.tp, sd2 = (q, a, b) => { const dx = b[0]-a[0], dy = b[1]-a[1], l = dx*dx + dy*dy, t = l ? Math.max(0, Math.min(1, ((q[0]-a[0])*dx + (q[1]-a[1])*dy)/l)) : 0; return Math.hypot(q[0]-a[0]-t*dx, q[1]-a[1]-t*dy); };
