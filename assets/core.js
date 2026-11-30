@@ -11,7 +11,7 @@ const DEF = {W:58, D:28.8, hStand:85, hG:10, hV:28, hB:10, hA:27, hRoof:18, slot
    arch — арки задника (ширина, высота, отступ от боковины); hole — проёмы Ø8 у арок и в углу; railF — ближайшая к зрителю точка дуги;
    cross — длина поперечных вырезов; throne — проём трона; hVal2 — насколько фронтон опускается ниже крышки */
 const T = {ts:1.0, tf:1.0, tp:0.6, td:0.6, tr:0.6, tg:0.6, gr:0.2, tab:6, tabM:3, hVal:0, hVal2:4, head:4, dg:0.3,
-  arch:{w:10, h:18, m:5}, hole:8, holeBack:2.5, corner:2.5, railF:{lower:10, upper:8}, cross:10, throne:{w:10, d:8, back:3}};
+  arch:{w:10, h:18, m:5}, hole:8, holeBack:2.5, corner:2.5, railF:{lower:9.5, upper:8}, cross:10, crossMid:3, throne:{w:10, d:8, back:3}};
 const RANGES = [
   ['W','ширина сцены',50,100,1], ['D','глубина сцены',25,45,0.2], ['hStand','подставка',40,110,1],
   ['hG','зона руки Г (низ)',8,26,0.5], ['hV','нижняя сцена В',20,45,0.5], ['hB','зона руки Б (пояс)',8,26,0.5],
@@ -69,9 +69,13 @@ function stations(pts, step) { const L = plen(pts), n = Math.max(1, Math.round(L
 function floorPrims(which) {
   const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, A = T.arch, R = T.hole/2, prims = [], info = {strokes:[], cross:[], exits:[], tables:[], holes:[]};
   const xa = A.m + A.w/2, xb = W - xa, zh = Dp - T.holeBack - R, zf = T.railF[which];
-  const arc = spline([[xa, zh], [xa, zh - 4], [xa + 3, zf + 5], [W/2, zf], [xb - 3, zf + 5], [xb, zh - 4], [xb, zh]]), g = which + '-rail';
-  const crosses = which === 'lower' ? [.3, .45, .55, .7].map(k => { const c = along(arc, k), c1 = along(arc, k - .01), c2 = along(arc, k + .01), l = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]);
-    return {c, t:[(c2[0] - c1[0])/l, (c2[1] - c1[1])/l], L:T.cross/2}; }) : [];
+  // как на макете: от проёма наискось к рампе, вдоль рампы, наискось к другому проёму
+  const xL = W/2 - .16*W, xR = W/2 + .16*W, dL = [(xa + xL)/2, (zh + zf + 1)/2], dR = [(xb + xR)/2, (zh + zf + 1)/2];
+  const arc = spline([[xa, zh], dL, [xL, zf + 1], [W/2, zf], [xR, zf + 1], dR, [xb, zh]]), g = which + '-rail';
+  // поперечные вырезы: крестом посреди наклонных участков и два у центра, по обе стороны от середины
+  const crossAt = q => { let i = 0, bd = Infinity; arc.forEach((p, k) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; i = k; } });
+    const a = arc[Math.max(0, i - 1)], b = arc[Math.min(arc.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return {c:arc[i], t:[(b[0] - a[0])/l, (b[1] - a[1])/l], L:T.cross/2}; };
+  const crosses = which === 'lower' ? [dL, [W/2 - T.crossMid, zf], [W/2 + T.crossMid, zf], dR].map(crossAt) : [];
   prims.push({t:'stroke', pts:arc, w, role:'slot', k:'rail', group:g, startR:R, endR:R, crosses});
   [[xa, zh], [xb, zh]].forEach(c => { prims.push({t:'circle', c, r:R, role:'entry', k:'entry', member:g}); info.holes.push({c, r:R}); });
   crosses.forEach(x => { const seg = [[x.c[0] - x.t[1]*x.L, x.c[1] + x.t[0]*x.L], [x.c[0] + x.t[1]*x.L, x.c[1] - x.t[0]*x.L]];
