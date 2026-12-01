@@ -205,7 +205,7 @@ function create(host, opts) {
     if (box.isEmpty()) return; const c = new THREE.Vector3(), s = new THREE.Vector3(); box.getCenter(c); box.getSize(s);
     R.orbit.target.copy(c); R.orbit.r = Math.max(120, Math.max(s.x, s.y, s.z)*2.6); placeCam();
   }
-  function animPup(t) { const o = R.pups.get('pu1'); if (!o) return; const k = .02 + .96*(1 - Math.cos(t/1000*.6))/2, q = V.along(R.M.FU.info.strokes[0], k); o.position.set(q[0], 0, -q[1]); }   // пастух ходит по левой части рельса, до разрыва
+  function animPup(t) { const o = R.pups.get('pu1'); if (!o) return; const k = .02 + .96*(1 - Math.cos(t/1000*.6))/2, q = V.along(R.M.FU.info.strokes[0], k); o.position.set(q[0], 0, -q[1]); }   // пастух ходит по рельсу от арки до арки
   /* люк: крышка и подвижное крыло петли откидываются вместе, цикл 4 с */
   function setLidAngle(deg) { R.objs.forEach(o => { if (o.userData.part.lidHinged) o.rotation.x = -deg*Math.PI/180; }); R.need = true; }
   function animLid(t) { const k = (t/1000) % 4, e = q => q*q*(3 - 2*q); setLidAngle(100*(k < 1.2 ? e(k/1.2) : k < 2.2 ? 1 : k < 3.4 ? 1 - e((k - 2.2)/1.2) : 0)); }
@@ -242,10 +242,10 @@ function create(host, opts) {
     add('Высота створки', M.dh, dhz);
     R.groups.roof.position.y = ry; root.updateMatrixWorld(true);
     // щель верхнего пола: в контуре, из которого построена 3D-доска, на оси щели — дыра, в 2,5 см поперёк — дерево
-    const f2 = R.objs.get('floor2'), S = f2 && f2.userData.shape;
+    const f2 = R.objs.get('floor2'), S = f2 && f2.userData.shape, f2c = R.objs.get('floor2c'), S2 = f2c && f2c.userData.shape;   // пол из двух досок: дерево — в любой из них
     let slot = null;
     if (S) { const q = V.along(M.FU.info.hook, .5), q2 = V.along(M.FU.info.hook, .52), tl = Math.hypot(q2[0] - q[0], q2[1] - q[1]) || 1, nx = -(q2[1] - q[1])/tl, nz = (q2[0] - q[0])/tl;
-      const a = V.solidAt(S, q[0], q[1], S.t/2), b = V.solidAt(S, q[0] + nx*2.5, q[1] + nz*2.5, S.t/2); slot = {ok:!a && b, x:q[0], z:q[1]}; }
+      const wood = (x, z) => V.solidAt(S, x, z, S.t/2) || (S2 && V.solidAt(S2, x, z, S2.t/2)), a = wood(q[0], q[1]), b = wood(q[0] + nx*2.5, q[1] + nz*2.5); slot = {ok:!a && b, x:q[0], z:q[1]}; }
     return {rows, slot};
   }
   // управление камерой

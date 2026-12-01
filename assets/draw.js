@@ -251,13 +251,12 @@ const PRIM_TEXT = {
   arch:(p, n) => { const e = ext(p.pts); return 'арка-кулиса ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ', верх полукругом' + (n > 1 ? ', ' + n + ' шт' : ''); },
   eye:(p, n) => 'глазки Ø' + fmt(p.r*2) + (n > 1 ? ', ' + n + ' шт' : ''), 
   star:() => 'звезда насквозь, вершины в таблице',
-  rail:p => 'рельс — щель ' + fmt(p.w) + ': прямые участки, углы скруглены R' + fmt(V.T.rail.fillet) + ', правее центра разрыв ' + fmt(V.T.brk.gap),
   'throne-rail':p => 'щель от трона к рельсу',
   cross:(p, n) => 'поперечный вырез ' + fmt(Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1])) + ' × ' + fmt(p.w) + (n > 1 ? ', ' + n + ' шт' : ''),
   entry:(p, n) => 'проём Ø' + fmt(p.r*2) + ' на рельсе у арки' + (n > 1 ? ', ' + n + ' шт' : ''),
   corner:p => 'проём Ø' + fmt(p.r*2) + ' в углу',
   throne:p => { const e = ext(p.pts); return 'проём трона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]); },
-  mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна и крышки — вырезы с края, спереди — под планки'; },
+  mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна и крышки — вырезы с края, спереди — под планки, сзади — под задники'; },
   fmortise:(p, n) => { const e = ext(p.pts); return 'окна под передние шипы панели ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   gmortise:(p, n) => { const e = ext(p.pts); return 'прорези под шипы фронтона ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   pocket:(p, n) => 'канавка под пол глубиной ' + fmt(p.depth*10) + ' мм, с внутренней стороны' + (n > 1 ? ', ' + n + ' шт' : '')
@@ -275,6 +274,7 @@ const tabNote = (text, kind, g) => c => { const js = c.M.joints.filter(j => j.id
 const neighbourExtremes = c => { const xs = [], ys = [];
   c.nbs.forEach(n => { const e = ext(n.poly); if (e.minU[0] > .05) xs.push(X(e.minU)); if (e.maxU[0] < c.w - .05) xs.push(X(e.maxU)); if (e.minV[1] > .05) ys.push(Y(e.minV)); if (e.maxV[1] < c.h - .05) ys.push(Y(e.maxV)); });
   c.feats.forEach(ft => { xs.push(X(ft.c)); ys.push(Y(ft.c)); }); return {xs, ys}; };
+const SIDETAB = c => tabNote((a, b, n) => `шипы ${a} × ${b} на торцах, в вырезы боковин, ${n} шт`, 'tab', 'bs')(c);
 const PANEL = c => tabNote((a, b, n) => `шипы ${a} × ${b} насквозь через боковины, ${n} шт`, 'tab', 'ps')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} вперёд, через фасадную планку, ${n} шт`, 'tab', 'pf')(c));
 const FACE = p => p.face.outline, FASC = tabNote((a, b, n) => `шипы ${a} × ${b} на концах, в вырезы боковин`, 'tab', 'fs');
 const SPEC = {
@@ -283,11 +283,14 @@ const SPEC = {
     ['floor1','backL'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); xs.push(X(e.minU)); } });
     return {xs, ys}; }},
   panel:{rep:'bottom', view:'top', outline:FACE, ords:shapeOrds, notes:PANEL},
-  'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => floorOrds(c, c.M.FL), extra:(S, c) => railAxis(S, c, c.M.FL), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
-  'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => floorOrds(c, c.M.FU), extra:(S, c) => railAxis(S, c, c.M.FU), notes:tabNote(() => `край пола заходит в канавку боковины на ${fmt(T.gr*10)} мм`, 'tongue')},
+  'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => lowerOrds(c, false), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, false).concat(TONGUE(c))},
+  'floor-center':{rep:'floor1c', view:'top', outline:FACE, ords:c => lowerOrds(c, true), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, true)},
+  ceil:{rep:'ceil', view:'top', outline:FACE, ords:shapeOrds, notes:c => PANEL(c).concat((() => { const F = c.M.FL.info, [x0, x1] = F.tabsX[0], u = c.fc([x0, V.P.D + V.T.tp]); return [{x:u[0], y:u[1], text:`вырезы под верхние шипы задника ${fmt(x1 - x0)} × ${fmt(V.T.tp)}, 2 шт`}]; })())},
+  'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => lowerOrds(c, false), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, false).concat(TONGUE(c))},
+  'floor-upper-center':{rep:'floor2c', view:'top', outline:FACE, ords:c => lowerOrds(c, true), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, true)},
   'throne-base':{rep:'throneBase', view:'top', ords:neighbourExtremes},
-  'back-lower':{rep:'backL', view:'front', ords:c => backOrds(c)},
-  'back-upper':{rep:'backU', view:'front', ords:c => backOrds(c)},
+  'back-lower':{rep:'backL', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы потолка, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
+  'back-upper':{rep:'backU', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы крышки, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
   apron:{rep:'apron', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
   frieze:{rep:'frieze', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
   door:{rep:'doorL', view:'front', door:0, asm:c => { const xs = [], ys = [];
@@ -305,20 +308,37 @@ const SPEC = {
       return [{title:'Контур кокошника, левая половина (x, y от базового угла): соединить плавной линией, правая — зеркально', cols:['№','x','y'], rows:G.half.map((q, i) => [i + 1].concat(g(q).map(fmt)))}]
         .concat(st ? [{title:'Вершины звезды (x, y от базового угла), обходить по порядку', cols:['№','x','y'], rows:st.pts.map((q, i) => [i + 1, fmt(q[0]), fmt(q[1])])}] : []); }}
 };
-/* ось рельса построением: ломаная по вершинам из модели (на детали углы скруглены) */
-function railAxis(S, c, F) { S.pline(F.info.verts.map(c.fc), 'axis', null, 'g'); }
-/* пол: только вершины оси рельса, центры вырезов, концы у разрыва, центры проёмов и углы проёма трона */
-function floorOrds(c, F) {
-  const xs = [], ys = [], q = p => c.fc(p);
-  F.info.marks.forEach(p => { const u = q(p); xs.push(X(u)); ys.push(Y(u)); });
-  F.info.edgeX.forEach(x => xs.push(X(q([x, F.info.verts[0][1]]))));
-  F.info.holes.forEach(h => { const u = q(h.c); xs.push(X(u)); ys.push(Y(u)); });
-  c.prims.filter(p => p.k === 'throne').forEach(p => { const e = ext(p.pts); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(e.maxV)); });
+/* нижний пол: ось рельса (дуга с прямыми выходами к заднему краю), окружности проёмов у арок и центр дуги — построением */
+const FI = c => /^floor2/.test(c.p.id) ? c.M.FU.info : c.M.FL.info;
+function lowerAxis(S, c) { const F = FI(c), k = S.fs*.5;
+  F.strokes.forEach(pl => S.pline(pl.map(c.fc), 'axis', null, 'g'));
+  F.holes.slice(0, c.p.id === 'floor1' ? 3 : 2).forEach(h => { const q = c.fc(h.c); S.circ(q[0], q[1], h.r, 'axis', 'g'); });
+  if (F.rail.C) { const C = c.fc(F.rail.C); S.line(C[0] - k, C[1], C[0] + k, C[1], 'axis', 'g'); S.line(C[0], C[1] - k, C[0], C[1] + k, 'axis', 'g'); }
+ }
+function lowerOrds(c, center) {
+  const F = FI(c), xs = [], ys = [], q = p => c.fc(p), Dp = V.P.D + V.T.tp;
+  F.marks.concat([F.rail.C]).forEach(p => { const u = q(p); xs.push(X(u)); ys.push(Y(u)); });
+  F.edgeX.forEach(x => xs.push(X(q([x, Dp]))));
+  if (center) { const t = F.throne; if (t) { const r = [[t.x - t.w/2, t.z - t.d/2], [t.x + t.w/2, t.z + t.d/2]].map(q); xs.push(X(r[0]), X(r[1])); ys.push(Y(r[0]), Y(r[1])); }
+    F.tabsX.forEach(([a, b]) => { xs.push(X(q([a, Dp])), X(q([b, Dp]))); }); }
+  else if (F.holes[2]) { const h = F.holes[2], u = q([h.c[0] - h.r, h.c[1]]); xs.push(X(q(h.c)), X(u)); ys.push(Y(u)); }   // центр углового проёма — по ширине; по глубине — от его крайней точки на контуре
   return {xs, ys};
 }
-function floorTables(c, F) {
-  return F.info.tables.map(t => ({title:t.title + (t.mirror ? ` (правая — зеркально, x → ${fmt(c.w)} − x)` : '') + ' (x от левого края заготовки, z от переднего края)', cols:['№','x','z'], rows:t.pts.map((q, i) => [i + 1].concat(c.fc(q).map(fmt)))}));
+function lowerNotes(c, center) {
+  const F = FI(c), q = p => c.fc(p), T = V.T, Dp = V.P.D + T.tp, o = [], rl = F.rail;
+  const shape = `по дуге R${fmt(rl.Ra)}`;
+  o.push({...pt(q([V.P.W/2, rl.zf])), text:`рельс — щель ${fmt(V.P.slotW)} ${shape}` + (center ? '; эта доска — внутри рельса' : '; внутри — середина пола, отдельная доска')});
+  if (F.crosses.length) o.push({...pt(q(F.crosses[1].c)), text:`поперечные вырезы ${fmt(T.cross)} × ${fmt(V.P.slotW)} к центру дуги, 4 шт`});
+  if (F.holes.length) o.push({...pt(q(F.holes[1].c)), text:`проём Ø${fmt(F.holes[1].r*2)} у арки, 2 шт; к заднему краю — щель`});
+  o.push({...pt(q(rl.C)), text:'центр дуги'});
+  if (!center && F.holes[2]) { const h = F.holes[2]; o.push({...pt(q([h.c[0] - h.r, h.c[1]])), text:`проём Ø${fmt(h.r*2)} в углу, в него уходит плечо креста`}); }
+  if (center) { const t = F.throne; if (t) o.push({...pt(q([t.x + t.w/2, t.z - t.d/2])), text:`проём трона ${fmt(t.w)} × ${fmt(t.d)}, щель от него к рельсу`});
+    const [a] = F.tabsX[0]; o.push({...pt(q([a, Dp])), text:'вырезы под нижние шипы задника, 2 шт'}); }
+  return o;
 }
+const pt = u => ({x:u[0], y:u[1]});
+const TONGUE = tabNote(() => `край пола заходит в канавку боковины на ${fmt(V.T.gr*10)} мм`, 'tongue');
+/* пол: только вершины оси рельса, центры вырезов, концы у разрыва, центры проёмов и углы проёма трона */
 function backOrds(c) {
   const xs = [], ys = [];
   c.prims.forEach(p => {

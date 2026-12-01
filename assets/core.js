@@ -11,7 +11,7 @@ const DEF = {W:58, D:28.8, hStand:85, hG:10, hV:28, hB:10, hA:27, hRoof:18, slot
    arch — арки задника (ширина, высота, отступ от боковины); hole — проёмы Ø8 у арок и в углу; railF — ближайшая к зрителю точка дуги;
    cross — длина поперечных вырезов; throne — проём трона; hVal2 — насколько фронтон опускается ниже крышки */
 const T = {ts:1.0, tf:1.0, tp:0.6, td:0.6, tr:0.6, tg:0.6, gr:0.2, tab:6, tabM:3, hVal:0, hVal2:4, head:4, dg:0.3,
-  arch:{w:10, h:18, m:5}, hole:8, holeBack:2.5, corner:2.5, railF:{lower:9.5, upper:8}, cross:10, brk:{gap:3}, rail:{half:11, fillet:3, brk:4, crossL:5, crossR:8.5}, throne:{w:10, d:8, back:3}};
+  arch:{w:10, h:18, m:5}, hole:8, cross:10, low:{zf:7.5, hole:10, holeBack:2, crossK:[.34, .7], cornerX:6.5, throneBack:2, backTab:{w:4, off:10}, sideTab:8}, throne:{w:10, d:8}};
 const RANGES = [
   ['W','ширина сцены',50,100,1], ['D','глубина сцены',25,45,0.2], ['hStand','подставка',40,110,1],
   ['hG','зона руки Г (низ)',8,26,0.5], ['hV','нижняя сцена В',20,45,0.5], ['hB','зона руки Б (пояс)',8,26,0.5],
@@ -63,64 +63,63 @@ function along(pts, k) {
 }
 /* точки через step по длине (для таблиц разметки) */
 function stations(pts, step) { const L = plen(pts), n = Math.max(1, Math.round(L/step)), o = []; for (let i = 0; i <= n; i++) o.push(along(pts, i/n)); return o; }
-/* Рельсы по картонному макету, простой формой: прямые участки со скруглениями R3 по углам.
-   Рельс идёт от заднего края под левой аркой прямо вперёд, наискось к рампе, вдоль рампы, наискось и назад под правую арку:
-   кукла заходит из-за задника через арку. Правее центра разрыв — перемычка, без неё середина пола выпала бы.
-   Низ: на рельсе у каждой арки проём Ø8, от проёма трона к рельсу своя щель, четыре поперечных выреза, проём Ø8 в левом
-   переднем углу. Верх: только рельс с разрывом. */
-/* ломаная со скруглёнными углами: прямые участки и дуги радиуса rad */
-function filletPath(vs, rad, n = 8) {
-  const o = [vs[0]];
-  for (let i = 1; i < vs.length - 1; i++) {
-    const a = vs[i - 1], b = vs[i], c = vs[i + 1], u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    const ang = Math.acos(Math.max(-1, Math.min(1, (u[0]*v[0] + u[1]*v[1])/(lu*lv)))), d = Math.min(rad/Math.tan(ang/2), lu/2, lv/2);
-    if (ang > Math.PI - 1e-6) { o.push(b); continue; }
-    const p1 = [b[0] + u[0]/lu*d, b[1] + u[1]/lu*d], p2 = [b[0] + v[0]/lv*d, b[1] + v[1]/lv*d], rr = d*Math.tan(ang/2);
-    const bis = [u[0]/lu + v[0]/lv, u[1]/lu + v[1]/lv], lb = Math.hypot(...bis), C = [b[0] + bis[0]/lb*rr/Math.sin(ang/2), b[1] + bis[1]/lb*rr/Math.sin(ang/2)];
-    let a1 = Math.atan2(p1[1] - C[1], p1[0] - C[0]), a2 = Math.atan2(p2[1] - C[1], p2[0] - C[0]); while (a2 - a1 > Math.PI) a2 -= 2*Math.PI; while (a1 - a2 > Math.PI) a2 += 2*Math.PI;
-    for (let k = 0; k <= n; k++) { const t = a1 + (a2 - a1)*k/n; o.push([C[0] + rr*Math.cos(t), C[1] + rr*Math.sin(t)]); }
-  }
-  o.push(vs[vs.length - 1]); return o;
+/* Нижний пол по картонному макету (вид сверху). Рельс — одна дуга окружности: от заднего края под левой аркой
+   щель ведёт в проём у арки, оттуда дугой вниз почти до рампы и вверх в проём у правой арки и снова к заднему краю.
+   Дуга разрезает пол на две доски: внешняя задвигается в канавки боковин, середина с проёмом трона приклеена шипами
+   к заднику (задник фанерный). От проёма трона к низу дуги — щель. Поперёк дуги — четыре выреза к центру дуги,
+   в левом переднем углу — проём Ø8. */
+/* основная дуга рельса — одна на оба пола: от заднего края под аркой прямо вперёд, дальше дуга окружности через точки
+   (xa, zh) и (xb, zh) с низом в (W/2, zf), и прямо назад под другую арку */
+function railArc() {
+  const W = P.W, Dp = P.D + T.tp, A = T.arch, Lo = T.low, R = Lo.hole/2;
+  const xa = A.m + A.w/2, xb = W - xa, zh = Dp - Lo.holeBack - R, zf = Lo.zf, a = W/2 - xa;
+  const zc = (a*a + zh*zh - zf*zf)/(2*(zh - zf)), Ra = zc - zf, C = [W/2, zc];
+  const a0 = Math.atan2(zh - zc, xa - W/2), a1 = Math.atan2(zh - zc, xb - W/2) + (Math.atan2(zh - zc, xb - W/2) < a0 ? 2*Math.PI : 0), N = 96;
+  const arc = Array.from({length:N + 1}, (_, k) => { const t = a0 + (a1 - a0)*k/N; return [C[0] + Ra*Math.cos(t), C[1] + Ra*Math.sin(t)]; });
+  return {full:[[xa, Dp]].concat(arc, [[xb, Dp]]), xa, xb, zh, zf, a, zc, Ra, C, a0, a1};
 }
-function floorPrims(which) {
-  const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, r = w/2, A = T.arch, R = T.hole/2, lower = which === 'lower', G = T.rail;
-  const prims = [], info = {strokes:[], cross:[], exits:[], tables:[], holes:[], marks:[]};
-  const xa = A.m + A.w/2, xb = W - xa, zh = Dp - T.holeBack - R, zf = T.railF[which], xL = W/2 - G.half, xR = W/2 + G.half;
-  const V6 = [[xa, Dp], [xa, zh], [xL, zf], [xR, zf], [xb, zh], [xb, Dp]];
-  const full = filletPath(V6, G.fillet);
-  const cum = [0]; for (let i = 1; i < full.length; i++) cum.push(cum[i - 1] + Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]));
-  const Lt = cum[cum.length - 1], pt = s => { let i = 1; while (i < full.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1])/(cum[i] - cum[i - 1] || 1); return [full[i - 1][0] + (full[i][0] - full[i - 1][0])*t, full[i - 1][1] + (full[i][1] - full[i - 1][1])*t]; };
-  const sOf = q => { let best = 0, bd = Infinity; for (let i = 1; i < full.length; i++) { const a = full[i - 1], b = full[i], dx = b[0] - a[0], dy = b[1] - a[1], l = dx*dx + dy*dy, t = l ? Math.max(0, Math.min(1, ((q[0] - a[0])*dx + (q[1] - a[1])*dy)/l)) : 0, d = Math.hypot(a[0] + dx*t - q[0], a[1] + dy*t - q[1]); if (d < bd) { bd = d; best = cum[i - 1] + Math.sqrt(l)*t; } } return best; };
-  const sub = (s0, s1) => [pt(s0)].concat(full.filter((_, i) => cum[i] > s0 + 1e-6 && cum[i] < s1 - 1e-6), [pt(s1)]);
-  const sB = sOf([W/2 + G.brk, zf]), sL = sB - T.brk.gap/2 - r, sR = sB + T.brk.gap/2 + r;
-  const left = sub(0, sL), right = sub(sR, Lt).reverse(), gL = which + '-railL', gR = which + '-railR';
-  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0])/l, (b[1] - a[1])/l]; };
-  // поперечные вырезы: посреди наклонных участков и на прямой у рампы — левее щели трона и правее разрыва
-  const mid = (a, b) => [(a[0] + b[0])/2, (a[1] + b[1])/2];
-  const crosses = lower ? [[mid(V6[1], V6[2]), unit(V6[1], V6[2])], [[W/2 - G.crossL, zf], [1, 0]], [[W/2 + G.crossR, zf], [1, 0]], [mid(V6[3], V6[4]), unit(V6[3], V6[4])]]
-    .map(([c, t]) => ({s:sOf(c), c, t, L:T.cross/2, side:0})) : [];
-  const tw = T.throne.w, td = T.throne.d, tz = Dp - T.throne.back - td/2;
-  if (lower) crosses.push({s:sOf([W/2, zf]), c:[W/2, zf], t:[1, 0], L:tz - td/2 - zf, side:1, k:'throne-rail'});
-  const own = x => x.s < sB ? 'L' : 'R', flip = x => Object.assign({}, x, {t:[-x.t[0], -x.t[1]], side:-x.side});
-  const bulges = lower ? {L:[{c:[xa, zh], R}], R:[{c:[xb, zh], R}]} : {L:[], R:[]};
-  prims.push({t:'stroke', pts:left, w, role:'slot', k:'rail', group:gL, crosses:crosses.filter(x => own(x) === 'L'), bulges:bulges.L});
-  prims.push({t:'stroke', pts:right, w, role:'slot', k:'rail', group:gR, crosses:crosses.filter(x => own(x) === 'R').map(flip), bulges:bulges.R});
-  info.strokes.push(left, right);
-  if (lower) [[xa, zh, gL], [xb, zh, gR]].forEach(([x, z, g]) => { prims.push({t:'circle', c:[x, z], r:R, role:'entry', k:'entry', member:g}); info.holes.push({c:[x, z], r:R}); });
-  crosses.forEach(x => { const n = [-x.t[1], x.t[0]], g = own(x) === 'L' ? gL : gR;
-    const a = x.side > 0 ? x.c : [x.c[0] - n[0]*x.L, x.c[1] - n[1]*x.L], b = [x.c[0] + n[0]*x.L, x.c[1] + n[1]*x.L];
-    prims.push({t:'stroke', pts:[a, b], w, role:'slot', k:x.k || 'cross', member:g});
-    info.cross.push(x.k ? [a, [x.c[0] + n[0]*(x.L - 3), x.c[1] + n[1]*(x.L - 3)]] : [a, b]); });
-  // что ставить координатами на чертеже: вершины оси, центры вырезов, концы у разрыва
-  info.marks = V6.slice(1, 5).concat(crosses.map(x => x.c), [left[left.length - 1], right[right.length - 1]]);
-  info.edgeX = [xa, xb];
-  Object.assign(info, {arc:full, hook:full, exits:[xa, xb], verts:V6, bridge:Math.hypot(left[left.length - 1][0] - right[right.length - 1][0], left[left.length - 1][1] - right[right.length - 1][1]) - w});
-  if (lower) {
-    const c = [T.corner + R, T.corner + R]; prims.push({t:'circle', c, r:R, role:'hole', k:'corner'}); info.holes.push({c, r:R});
-    prims.push({t:'poly', pts:rectPts(W/2 - tw/2, tz - td/2, W/2 + tw/2, tz + td/2), role:'hatch', k:'throne', member:gL, merge:true});
-    info.throne = {x:W/2, z:tz, w:tw, d:td};
-  }
-  return {prims, info};
+function lowerFloor() {
+  const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, r = w/2, Lo = T.low, R = Lo.hole/2, gr = T.gr;
+  const {full, xa, xb, zh, zf, a, zc, Ra, C, a0, a1} = railArc();
+  const at = deg => { const t = -Math.PI/2 + deg*Math.PI/180; return {c:[C[0] + Ra*Math.cos(t), C[1] + Ra*Math.sin(t)], t:[-Math.sin(t), Math.cos(t)]}; };
+  // кресты — на долях угла от низа дуги до проёма: при любой ширине сцены они остаются на рельсе
+  const beta = Math.atan2(a, zc - zh)*180/Math.PI, crosses = [-Lo.crossK[1], -Lo.crossK[0], Lo.crossK[0], Lo.crossK[1]].map(k => Object.assign(at(k*beta), {L:T.cross/2, side:0, deg:k*beta}));
+  // угловой проём, как на макете, соединён с рельсом: наружное плечо левого верхнего креста уходит в него
+  const cR = T.hole/2, x0c = crosses[0], dOut = (x0c.c[0] - Lo.cornerX)/Math.abs(x0c.t[1]), corner = [x0c.c[0] + x0c.t[1]*dOut, x0c.c[1] - x0c.t[0]*dOut];
+  x0c.outer = {d:dOut, R:cR};
+  const tw = T.throne.w, td = T.throne.d, tz0 = Dp - Lo.throneBack - td;
+  const tslot = {c:[W/2, zf], t:[1, 0], L:tz0 - zf, side:1, rect:{w:tw, d:td}, k:'throne-rail'};
+  const P0 = strokePoly(full, w, false, false, {crosses:crosses.concat([tslot]), bulges:[{c:[xa, zh], R}, {c:[xb, zh], R}]});
+  // внутренняя сторона щели — край середины, внешняя — край внешней доски; концы точно на заднем крае
+  const snap = pl => { pl[0][1] = Dp; pl[pl.length - 1][1] = Dp; return pl; };
+  const innerEdge = snap(P0.sides.L.map(q => q.slice())), outerEdge = snap(P0.sides.R.map(q => q.slice()));
+  // задник приклеен к середине шипами снизу: вырезы с заднего края середины
+  const bt = Lo.backTab, tabsX = [W/2 - bt.off, W/2 + bt.off].map(x => [x - bt.w/2, x + bt.w/2]);
+  let inner = cleanPoly(innerEdge.concat());
+  tabsX.forEach(([x0, x1]) => { const s2 = splice(inner, rectPts(x0, D, x1, Dp)); if (s2) inner = cleanPoly(s2); });
+  const outer = cleanPoly([[-gr, 0], [W + gr, 0], [W + gr, Dp]].concat(outerEdge.slice().reverse(), [[-gr, Dp]]));
+  const info = {strokes:[full], cross:crosses.map(x => { const n = [-x.t[1], x.t[0]], Lo2 = x.outer ? x.outer.d : x.L; return [[x.c[0] - n[0]*Lo2, x.c[1] - n[1]*Lo2], [x.c[0] + n[0]*x.L, x.c[1] + n[1]*x.L]]; })
+      .concat([[tslot.c, [W/2, tz0 - 3]]]),
+    exits:[xa, xb], edgeX:[xa, xb], holes:[{c:[xa, zh], r:R}, {c:[xb, zh], r:R}, {c:corner, r:cR}], arc:full, hook:full, verts:null,
+    rail:{C, Ra, zf, a0, a1}, crosses, tabsX, throne:{x:W/2, z:tz0 + td/2, w:tw, d:td}, split:true,
+    marks:[[xa, zh], [xb, zh], [W/2, zf]].concat(crosses.map(x => x.c)), tables:[]};
+  return {info, outer, inner, corner, cR, prims:[]};
+}
+/* Верхний пол по картонному макету (второе фото). Рельс — та же основная дуга, что внизу, только без проёмов и вырезов.
+   Как и внизу, щель делит пол на две доски: внешнюю в канавках боковин и середину, приклеенную шипами к фанерному заднику. */
+function upperFloor() {
+  const W = P.W, D = P.D, Dp = D + T.tp, w = P.slotW, gr = T.gr;
+  const {full, xa, xb, zh, zf, Ra, C, a0, a1} = railArc();   // та же дуга, что внизу, без проёмов и вырезов
+  const P0 = strokePoly(full, w, false, false, {});
+  const snap = pl => { pl[0][1] = Dp; pl[pl.length - 1][1] = Dp; return pl; };
+  const innerEdge = snap(P0.sides.L.map(q => q.slice())), outerEdge = snap(P0.sides.R.map(q => q.slice()));
+  const bt = T.low.backTab, tabsX = [W/2 - bt.off, W/2 + bt.off].map(x => [x - bt.w/2, x + bt.w/2]);
+  let inner = cleanPoly(innerEdge.concat());
+  tabsX.forEach(([x0, x1]) => { const s2 = splice(inner, rectPts(x0, D, x1, Dp)); if (s2) inner = cleanPoly(s2); });
+  const outer = cleanPoly([[-gr, 0], [W + gr, 0], [W + gr, Dp]].concat(outerEdge.slice().reverse(), [[-gr, Dp]]));
+  const info = {strokes:[full], cross:[], exits:[xa, xb], edgeX:[xa, xb], holes:[], arc:full, hook:full, verts:null,
+    rail:{C, Ra, zf, a0, a1}, crosses:[], tabsX, split:true, marks:[[xa, zh], [xb, zh], [W/2, zf]], tables:[]};
+  return {info, outer, inner, prims:[]};
 }
 function archPts(u0, w, h) { const r = w/2, pts = [[u0,0],[u0+w,0],[u0+w,h-r]]; for (let i = 1; i < 16; i++) { const a = i/16*Math.PI; pts.push([u0+r+r*Math.cos(a), h-r+r*Math.sin(a)]); } pts.push([u0,h-r]); return pts; }
 /* Фронтон-кокошник: по краям два малых кокошника, в центре большой килевидный с остриём.
@@ -177,8 +176,14 @@ function strokePoly(Q, w, capStart, capEnd, o) {
       X.forEach(x => { if (x.side && x.side !== sg) return;
         const pr = (e[0] - x.c[0])*x.t[0] + (e[1] - x.c[1])*x.t[1], near = Math.hypot(e[0] - x.c[0], e[1] - x.c[1]) < Math.max(x.L, r + .5);
         if (!near) return;
-        if (!used.has(x) && pr > -r - .05) { used.add(x); const [tx, ty] = x.t, nx = -ty*sg, ny = tx*sg, c = x.c;
-          out.push([c[0] - tx*r + nx*r, c[1] - ty*r + ny*r], [c[0] - tx*r + nx*x.L, c[1] - ty*r + ny*x.L], [c[0] + tx*r + nx*x.L, c[1] + ty*r + ny*x.L], [c[0] + tx*r + nx*r, c[1] + ty*r + ny*r]); }
+        if (!used.has(x) && pr > -r - .05) { used.add(x); const [tx, ty] = x.t, nx = -ty*sg, ny = tx*sg, c = x.c, K = x.rect, O = sg < 0 && x.outer;
+          const P2 = (u, v) => [c[0] + tx*u + nx*v, c[1] + ty*u + ny*v];
+          if (O) { // плечо выреза уходит в круглый проём: край плеча упирается в окружность, дальше — по окружности кругом
+            const v = O.d - Math.sqrt(O.R*O.R - r*r), Cc = P2(0, O.d);
+            out.push(P2(-r, r), P2(-r, v), ...ring(Cc, O.R, P2(-r, v), P2(r, v), [nx, ny]), P2(r, v), P2(r, r)); }
+          else {
+            out.push(P2(-r, r), P2(-r, x.L)); if (K) out.push(P2(-K.w/2, x.L), P2(-K.w/2, x.L + K.d), P2(K.w/2, x.L + K.d), P2(K.w/2, x.L));   // щель упирается в прямоугольный проём
+            out.push(P2(r, x.L), P2(r, r)); } }
         if (Math.abs(pr) < r + .05) skip = true; });
       if (!skip) out.push(e); });
     // проём на рельсе: край щели огибает окружность с этой стороны
@@ -197,10 +202,12 @@ function strokePoly(Q, w, capStart, capEnd, o) {
   if (o.startR) { Lf = cutIn(Lf, Q[0], o.startR); Rt = cutIn(Rt, Q[0], o.startR); }
   if (o.endR) { Lf = cutIn(Lf.slice().reverse(), Q[Q.length - 1], o.endR).reverse(); Rt = cutIn(Rt.slice().reverse(), Q[Q.length - 1], o.endR).reverse(); }
   const cap = (c, [dx, dy]) => { const a = []; for (let k = 1; k < 12; k++) { const ph = k/12*Math.PI; a.push([c[0] - dy*r*Math.cos(ph) + dx*r*Math.sin(ph), c[1] + dx*r*Math.cos(ph) + dy*r*Math.sin(ph)]); } return a; };
+  const sides = {L:Lf.slice(), R:Rt.slice()};   // края щели по отдельности: по ним режется пол, если щель делит его на две доски
   const out = Lf.slice(), dE = dir(n - 1), d0 = dir(0);
   if (o.endR) out.push(...ring(Q[Q.length - 1], o.endR, Lf[Lf.length - 1], Rt[Rt.length - 1], dE)); else if (capEnd) out.push(...cap(q[n - 1], dE));
   out.push(...Rt.reverse());
   if (o.startR) out.push(...ring(Q[0], o.startR, Rt[Rt.length - 1], Lf[0], [-d0[0], -d0[1]])); else if (capStart) out.push(...cap(q[0], [-d0[0], -d0[1]]));
+  out.sides = sides;
   return out;
 }
 /* убрать из контура слипшиеся точки и шипы-возвраты (точка на прямой, через которую контур идёт назад) */
@@ -236,7 +243,7 @@ function model(doorDeg, opt) {
   // корпус на шипах: дно, потолок и крышка проходят шипами насквозь через боковины; полы задвигаются сзади в канавки боковин;
   // фронтон вместе с верхним фризом — одна доска, крепится как фасадные планки
   const Dp = D + tp, TB3 = tabsAlong(Dp), gr = T.gr, joints = [];
-  const FL = floorPrims('lower'), FU = floorPrims('upper'), BL = backPrims('lower', FL.info.exits), BU = backPrims('upper', FU.info.exits);
+  const FL = lowerFloor(), FU = upperFloor(), BL = backPrims('lower', FL.info.exits), BU = backPrims('upper', FU.info.exits);
   const parts = [], B = (x0,x1,y0,y1,z0,z1) => ({x0,x1,y0,y1,z0,z1});
   // задник для проверок: сплошные куски вокруг арок; полукруг арки считаем сплошным (запас)
   const archSolids = (Bk, y0, y1) => { const o = [], ar = Bk.info.arches.slice().sort((a, b) => a[0] - b[0]); let x = 0;
@@ -258,12 +265,15 @@ function model(doorDeg, opt) {
     const [p, q] = free.reduce((m, x) => x[1] - x[0] > m[1] - m[0] ? x : m, [0, 0]), hh = Math.min(8, q - p), c = (p + q)/2; return hh >= 2 ? [c - hh/2, c + hh/2] : null; };
   const FA = [['apron', L.y0, L.f1, 'bottom', L.y0, L.b1], ['frieze', L.c0 - hVal, L.f2, 'ceil', L.c0, L.c1], ['gableF', L.t0 - hVal2, L.t1, 'top', L.t0, L.t1]]
     .map(([id, y0, y1, pid, py0, py1]) => ({id, y0, y1, pid, py0, py1, tab:fTab(y0, y1)}));
+  const BT = [(L.f1 + L.c0)/2, (L.f2 + L.t0)/2].map(yc => [yc - T.low.sideTab/2, yc + T.low.sideTab/2]);
   const sideFace = at => {
     let ol = rectPts(0, 0, Dc, Hc); const prims = [];
     [[L.y0, L.b1], [L.c0, L.c1], [L.t0, L.t1]].forEach(([y0, y1]) => TB3.forEach(([a, b]) => {
       const r = rectPts(a + tp, y0 - L.y0, b + tp, y1 - L.y0), s2 = splice(ol, r);
       if (s2) ol = s2; else prims.push({t:'poly', pts:r, role:'mortise', k:'mortise'}); }));
     FA.forEach(f => { if (f.tab) ol = splice(ol, rectPts(0, f.tab[0] - L.y0, tp, f.tab[1] - L.y0)); });
+    // задники входят шипами на торцах в вырезы на заднем крае боковин (вырезы открыты назад: блок задника задвигается сзади)
+    BT.forEach(([y0, y1]) => { ol = splice(ol, rectPts(Dc - tp, y0 - L.y0, Dc, y1 - L.y0)); });
     [[L.f1b, L.f1], [L.f2b, L.f2]].forEach(([y0, y1]) => prims.push({t:'poly', pts:rectPts(tp, y0 - L.y0, Dc, y1 - L.y0), role:'pocket', k:'pocket', depth:gr, at}));
     return {n:'x', outline:ol, prims};
   };
@@ -284,10 +294,18 @@ function model(doorDeg, opt) {
   const H = FL.info.throne, hx0 = H.x - H.w/2, hx1 = H.x + H.w/2, hz0 = H.z - H.d/2, hz1 = H.z + H.d/2;
   // пол шире сцены: края по gr заходят в канавки боковин
   const floorFace = F => ({n:'y', outline:rectPts(-gr, 0, W + gr, Dp), prims:F.prims});
+  // задник нижней сцены: шипы снизу вклеены в вырезы середины пола, шипы сверху входят в вырезы на заднем крае потолка
+  FL.info.tabsX.forEach(([x0, x1]) => joints.push({id:'backL', host:'floor1c', kind:'tab', g:'bf', b:B(x0, x1, L.f1b, L.f1, D, Dp)}, {id:'backL', host:'ceil', kind:'tab', g:'bc', b:B(x0, x1, L.c0, L.c1, D, Dp)}));
   [['floor1', L.f1b, L.f1], ['floor2', L.f2b, L.f2]].forEach(([id, y0, y1]) => joints.push({id, host:'sideL', kind:'tongue', b:B(-gr, 0, y0, y1, 0, Dp)}, {id, host:'sideR', kind:'tongue', b:B(W, W + gr, y0, y1, 0, Dp)}));
   // для проверки пересечений пол с проёмом трона — четыре сплошных куска вокруг него
-  add('floor1', 'floor-lower', 'Пол нижней сцены', 'floor', 'ply10', B(0, W, L.f1b, L.f1, 0, D+tp), {face:floorFace(FL),
-    solids:[B(0, W, L.f1b, L.f1, 0, hz0), B(0, W, L.f1b, L.f1, hz1, D+tp), B(0, hx0, L.f1b, L.f1, hz0, hz1), B(hx1, W, L.f1b, L.f1, hz0, hz1)]});
+  // нижний пол — две доски: внешняя (в канавках боковин) и середина (на заднике). Для расчёта пересечений — куски заведомо из дерева
+  { const rl = FL.info.rail, xs0 = Math.min(...FL.outer.filter(q => q[0] > 0 && q[0] < W && q[1] > .01 && q[1] < Dp - .01).map(q => q[0])) - .05, xs1 = Math.max(...FL.outer.filter(q => q[0] > 0 && q[0] < W && q[1] > .01 && q[1] < Dp - .01).map(q => q[0])) + .05;
+    add('floor1', 'floor-lower', 'Пол нижней сцены', 'floor', 'ply10', B(0, W, L.f1b, L.f1, 0, D+tp), {face:{n:'y', outline:FL.outer, prims:FL.prims},
+      solids:[B(0, W, L.f1b, L.f1, 0, rl.zf - P.slotW/2 - .05), B(0, xs0, L.f1b, L.f1, 0, Dp), B(xs1, W, L.f1b, L.f1, 0, Dp)]});
+    const r2 = P.slotW/2, zi = rl.zf + r2 + 3;
+    add('floor1c', 'floor-center', 'Середина нижней сцены', 'floor', 'ply10', B(0, W, L.f1b, L.f1, 0, D+tp), {face:{n:'y', outline:FL.inner, prims:[]},
+      solids:[B(hx0, hx1, L.f1b, L.f1, hz1 + .05, Dp), B(W/2 - 8, hx0 - .05, L.f1b, L.f1, zi + 1, D), B(hx1 + .05, W/2 + 8, L.f1b, L.f1, zi + 1, D),
+        B(hx0, W/2 - r2 - .05, L.f1b, L.f1, zi, hz0 - .05), B(W/2 + r2 + .05, hx1, L.f1b, L.f1, zi, hz0 - .05)]}); }
   // площадка трона: вкладыш в проём, вровень с полом; на ней трон и Ирод. Чем держать снизу — решается на месте.
   const drop = opt.drop || 0, tg2 = {group:'throne'};
   const TB = (x0, x1, y0, y1, z0, z1) => B(x0, x1, y0 - drop, y1 - drop, z0, z1);
@@ -295,13 +313,25 @@ function model(doorDeg, opt) {
   add('throneS', null, 'Трон Ирода (декор, условно)', 'decor', null, TB(hx0 + .6, hx1 - .6, L.f1, L.f1 + 6, hz0 + .6, hz1 - .6), {group:'throne'});
   add('throneB', null, 'Трон Ирода (декор, условно)', 'decor', null, TB(hx0 + .6, hx1 - .6, L.f1 + 6, L.f1 + 13, hz1 - 2.6, hz1 - .6), {group:'throne'});
   add('herod', null, 'Ирод на троне (условно)', 'decor', null, TB(H.x - 2.4, H.x + 2.4, L.f1 + 6, L.f1 + 6 + P.figH*.7, hz0 + 1, hz1 - 2.6), {group:'throne'});
-  add('ceil', 'panel', 'Потолок нижней сцены', 'carcass', 'ply10', B(0, W, L.c0, L.c1, 0, D+tp), {face:panelFace()}); panelJoints('ceil', L.c0, L.c1);
-  add('floor2', 'floor-upper', 'Пол верхней сцены', 'floor', 'ply10', B(0, W, L.f2b, L.f2, 0, D+tp), {face:floorFace(FU)});
+  { const f = panelFace(); FL.info.tabsX.forEach(([x0, x1]) => { const s2 = splice(f.outline, rectPts(x0, D, x1, Dp)); if (s2) f.outline = s2; });
+    add('ceil', 'ceil', 'Потолок нижней сцены', 'carcass', 'ply10', B(0, W, L.c0, L.c1, 0, D+tp), {face:f}); panelJoints('ceil', L.c0, L.c1); }
+  { const rl = FU.info.rail, r2 = P.slotW/2, xs0 = FU.info.exits[0] - r2 - .05, xs1 = FU.info.exits[1] + r2 + .05;
+    add('floor2', 'floor-upper', 'Пол верхней сцены', 'floor', 'ply10', B(0, W, L.f2b, L.f2, 0, D+tp), {face:{n:'y', outline:FU.outer, prims:[]},
+      solids:[B(0, W, L.f2b, L.f2, 0, rl.zf - r2 - .05), B(0, xs0, L.f2b, L.f2, 0, Dp), B(xs1, W, L.f2b, L.f2, 0, Dp)]});
+    add('floor2c', 'floor-upper-center', 'Середина верхней сцены', 'floor', 'ply10', B(0, W, L.f2b, L.f2, 0, D+tp), {face:{n:'y', outline:FU.inner, prims:[]},
+      solids:[B(W/2 - 8, W/2 + 8, L.f2b, L.f2, rl.zf + r2 + .1, Dp)]}); }
   // крышка — такая же панель, как дно и потолок
-  add('top', 'panel', 'Крышка корпуса', 'carcass', 'ply10', B(0, W, L.t0, L.t1, 0, D+tp), {face:panelFace()});
+  { const f = panelFace(); FU.info.tabsX.forEach(([x0, x1]) => { const s2 = splice(f.outline, rectPts(x0, D, x1, Dp)); if (s2) f.outline = s2; });
+    add('top', 'ceil', 'Крышка корпуса', 'carcass', 'ply10', B(0, W, L.t0, L.t1, 0, D+tp), {face:f}); }
   panelJoints('top', L.t0, L.t1);
-  add('backL', 'back-lower', 'Задник нижней сцены', 'back-warm', 'ply6', B(0, W, L.f1, L.c0, D, D+tp), {face:{n:'z', prims:BL.prims}, solids:archSolids(BL, L.f1, L.c0)});
-  add('backU', 'back-upper', 'Задник верхней сцены', 'back-cold', 'ply6', B(0, W, L.f2, L.t0, D, D+tp), {face:{n:'z', prims:BU.prims}, solids:archSolids(BU, L.f2, L.t0)});
+  { let ol = rectPts(0, 0, W, P.hV); FL.info.tabsX.forEach(([x0, x1]) => { ol = splice(ol, rectPts(x0, -T.tf, x1, 0)); ol = splice(ol, rectPts(x0, P.hV, x1, P.hV + T.tf)); });
+    [[-ts, 0], [W, W + ts]].forEach(([a, b]) => { ol = splice(ol, rectPts(a, BT[0][0] - L.f1, b, BT[0][1] - L.f1)); });
+    add('backL', 'back-lower', 'Задник нижней сцены', 'back-warm', 'ply6', B(0, W, L.f1, L.c0, D, D+tp), {face:{n:'z', outline:ol, prims:BL.prims}, solids:archSolids(BL, L.f1, L.c0)}); }
+  { let ol = rectPts(0, 0, W, P.hA); FU.info.tabsX.forEach(([x0, x1]) => { ol = splice(ol, rectPts(x0, -T.tf, x1, 0)); ol = splice(ol, rectPts(x0, P.hA, x1, P.hA + T.tf)); });
+    [[-ts, 0], [W, W + ts]].forEach(([a, b]) => { ol = splice(ol, rectPts(a, BT[1][0] - L.f2, b, BT[1][1] - L.f2)); });
+    add('backU', 'back-upper', 'Задник верхней сцены', 'back-cold', 'ply6', B(0, W, L.f2, L.t0, D, D+tp), {face:{n:'z', outline:ol, prims:BU.prims}, solids:archSolids(BU, L.f2, L.t0)}); }
+  [['backL', BT[0]], ['backU', BT[1]]].forEach(([id, [y0, y1]]) => joints.push({id, host:'sideL', kind:'tab', g:'bs', b:B(-ts, 0, y0, y1, D, Dp)}, {id, host:'sideR', kind:'tab', g:'bs', b:B(W, W + ts, y0, y1, D, Dp)}));
+  FU.info.tabsX.forEach(([x0, x1]) => joints.push({id:'backU', host:'floor2c', kind:'tab', g:'bf', b:B(x0, x1, L.f2b, L.f2, D, Dp)}, {id:'backU', host:'top', kind:'tab', g:'bc', b:B(x0, x1, L.t0, L.t1, D, Dp)}));
   add('apron', 'apron', 'Фартук', 'fascia', 'ply6', B(0, W, L.y0, L.f1, -tp, 0), {face:fasciaFace(FA[0])});
   add('frieze', 'frieze', 'Пояс между этажами', 'fascia', 'ply6', B(0, W, L.c0-hVal, L.f2, -tp, 0), {face:fasciaFace(FA[1])});
   const ang = doorDeg * Math.PI / 180;
@@ -471,9 +501,9 @@ const MAT = {
   ply10:{l:'Фанера 10 мм', t:1.0, kg:6.0}, ply9:{l:'Фанера 9 мм', t:0.9, kg:5.4}, ply6:{l:'Фанера 6 мм', t:0.6, kg:3.6},
   bar22:{l:'Брусок 20×20 мм', kgm:.2}};
 const GROUPS = [
-  ['Корпус', ['side','panel'], 'Основа. Боковины и три одинаковые панели (дно, потолок, крышка) из фанеры 10 мм вырезаются на ЧПУ и собираются на шипах насквозь, на клею. Брусков и саморезов нет.', 'основа'],
+  ['Корпус', ['side','panel','ceil'], 'Основа. Боковины, дно, потолок нижней сцены и крышка из фанеры 10 мм вырезаются на ЧПУ и собираются на шипах насквозь, на клею. Брусков и саморезов нет.', 'основа'],
   ['Фасад', ['apron','frieze','door'], 'Основа. Планки сидят на шипах: концами входят в вырезы на переднем крае боковин, а панели корпуса проходят через них шипами вперёд. Клеить или нет — решим на месте: если планка держится плотно, можно без клея, тогда её можно снять. Створки висят на петлях и закрывают корпус выше фартука.', 'основа'],
-  ['Сцена', ['floor-lower','throne-base','floor-upper','back-lower','back-upper'], 'Можно менять. Полы задвигаются сзади в канавки боковин, задники ставятся враспор, всё без клея и вынимается назад. Рельсы с разрывом, проёмы, арки и глазки — по картонному макету: их можно поменять, вырезав новый пол или задник по тем же габаритам. Задники можно сделать не из фанеры, а из картона, плотной бумаги или ткани.', 'можно менять'],
+  ['Сцена', ['floor-lower','floor-center','throne-base','back-lower','floor-upper','floor-upper-center','back-upper'], 'Можно менять. Оба рельса сплошные и отрезают середину пола. Внешняя доска задвигается сзади в канавки боковин, середина приклеена шипами к фанерному заднику, и этот блок тоже задвигается сзади. Всё без клея к корпусу и вынимается назад. Рельсы, проёмы, арки и глазки — по картонному макету: их можно поменять, вырезав новые доски по тем же габаритам.', 'можно менять'],
   ['Фронтон', ['gable-front'], 'Одна доска с верхним фризом. Нижняя полоса закрывает торец крышки и крепится, как фасадные планки. Всё, что выше крышки, — декор, дело десятое: форму кокошника и звезду можно поменять.', 'декор сверху']];
 /* Сцена: детали, которые ставятся без клея и меняются вместе с драматургией. */
 const STAGE = new Set(GROUPS.find(g => g[0] === 'Сцена')[1]);
@@ -495,31 +525,39 @@ function typeInfo(M) {
     side: {name:'Боковина', note:'левая и правая зеркальные', view:'Вид изнутри, на левую боковину; передний край слева. Правая — зеркально.',
       where:'Левая и правая стенки корпуса. В них входят шипы дна, потолка нижней сцены, крышки, фасадных планок и фронтона, а в канавки с внутренней стороны задвигаются полы.',
       make:[CNC('side-L', 'фанеры 10 мм') + ' Правая боковина — файл side-R.dxf: она зеркальная.',
-        'Сквозные гнёзда: у дна и крышки они выходят на нижний и верхний край, у потолка — окна посередине. На переднем крае — вырезы под шипы фартука, пояса и фронтона.',
+        'Сквозные гнёзда: у дна и крышки они выходят на нижний и верхний край, у потолка — окна посередине. На переднем крае — вырезы под шипы фартука, пояса и фронтона, на заднем — под торцевые шипы задников.',
         `Канавки под полы — с внутренней стороны, глубиной ${gr} мм, от заднего края до упора в ${fmt(T.tp*10)} мм от переднего. В файле они на отдельном слое POCKET. На левой и правой боковине канавки должны смотреть друг на друга.`,
         FIT]},
-    panel: {name:'Панель корпуса', note:'дно, потолок, крышка', view:'Вид сверху, передний край внизу.',
-      where:'Три одинаковые панели: дно (стоит на подставке), потолок нижней сцены и крышка корпуса. По три шипа с каждого конца проходят боковины насквозь, ещё три спереди — фартук (у дна), пояс (у потолка) или нижнюю полосу фронтона (у крышки).',
-      make:[CNC('panel', 'фанеры 10 мм') + ' Нужно 3 шт.', `Боковые шипы ${tb} × ${tl} мм длиной в толщину боковины, передние — длиной в толщину планки (${fmt(T.tp*10)} мм). После сборки торцы шипов выходят заподлицо.`]},
-    'floor-lower': {name:'Пол нижней сцены', note:'рельс, проёмы, щель от трона', view:'Вид сверху, передний край (зритель) внизу, задний край со стороны кукловодов вверху. Ось рельса — штрихпунктир, вершины оси — координатами.',
-      where:`Пол дворца Ирода, по картонному макету. Рельс — щель от заднего края под левой аркой до заднего края под правой: кукла заходит из-за задника через арку. Сразу за аркой рельс проходит через большой проём Ø${hd} мм, дальше идёт наискось к рампе, вдоль неё и наискось обратно. Правее центра в рельсе разрыв ${fmt(T.brk.gap)} см: без него середина пола выпала бы. От проёма трона ${fmt(th.w)} × ${fmt(th.d)} у задника к рельсу идёт своя щель. Поперёк рельса — четыре выреза по ${fmt(T.cross)} см. В левом переднем углу ещё один проём Ø${hd} мм. Края пола заходят в канавки боковин, пол задвигается сзади до упора в фартук.`,
+    panel: {name:'Дно', note:'', view:'Вид сверху, передний край внизу.',
+      where:'Низ ящика, стоит на подставке. По три шипа с каждого конца проходят боковины насквозь, ещё три спереди — фартук.',
+      make:[CNC('panel', 'фанеры 10 мм'), `Боковые шипы ${tb} × ${tl} мм длиной в толщину боковины, передние — длиной в толщину планки (${fmt(T.tp*10)} мм). После сборки торцы шипов выходят заподлицо.`]},
+    ceil: {name:'Потолок нижней сцены и крышка', note:'вырезы под задники', view:'Вид сверху, передний край внизу.',
+      where:'Две одинаковые панели: потолок нижней сцены и крышка корпуса. Шипы — как у дна, передние проходят через пояс (у потолка) или нижнюю полосу фронтона (у крышки). На заднем крае два выреза: в них сзади входят верхние шипы задника своей сцены, и задник с серединой пола не опрокидывается вперёд.',
+      make:[CNC('ceil', 'фанеры 10 мм') + ' Нужно 2 шт.', `Вырезы на заднем крае ${fmt(T.low.backTab.w)} × ${fmt(T.tp)} см — размер в размер шипов задника.`]},
+    'floor-lower': {name:'Пол нижней сцены', note:'внешняя доска', view:'Вид сверху, передний край (зритель) внизу, задний край со стороны кукловодов вверху. Ось рельса — штрихпунктир.',
+      where:`Пол дворца Ирода, по картонному макету. Рельс — одна дуга: от заднего края под левой аркой через проём Ø${fmt(T.low.hole*10)} мм у арки, вниз почти до рампы и вверх через проём у правой арки к заднему краю. Дуга отрезает середину пола — это отдельная доска на заднике. Эта, внешняя, доска задвигается краями в канавки боковин до упора в фартук. Поперёк дуги — четыре выреза по ${fmt(T.cross)} см к центру дуги; наружное плечо левого верхнего уходит в проём Ø${hd} мм у левой боковины, как на макете.`,
       make:[CNC('floor-lower', 'фанеры 10 мм'),
-        `Пол шире сцены на две канавки: по ${gr} мм с каждой стороны заходит в боковину. По ширине — без зазора, иначе с одной стороны в канавке останется меньше. Посадку по толщине подобрать так, чтобы пол задвигался от руки.`,
-        'Вырезы — по картонному макету, их можно поменять. Ось рельса — прямые участки между вершинами с чертежа, углы скруглены R3.',
-        'Прошкурить края щелей и проверить, что шкант Ø1 проходит по всему рельсу, поперечным вырезам и щели от трона без заеданий.']},
-    'floor-upper': {name:'Пол верхней сцены', note:'рельс с разрывом', view:'Вид сверху, передний край (зритель) внизу, задний край вверху. Ось рельса — штрихпунктир.',
-      where:`Пол «неба». Один рельс от арки до арки, как на макете, без проёмов: от заднего края под левой аркой к рампе и назад под правую арку. Правее центра разрыв ${fmt(T.brk.gap)} см, как на нижнем полу: без него середина пола выпала бы, поэтому кукла доходит до разрыва и возвращается. Края заходят в канавки боковин, пол задвигается сзади до упора в пояс.`,
-      make:[CNC('floor-upper', 'фанеры 10 мм'),
-        `Как нижний пол: шире сцены на ${gr} мм с каждой стороны, по ширине без зазора, по толщине — от руки.`,
-        'Прошкурить края, проверить ход шканта Ø1.']},
-    'back-lower': {name:'Задник нижней сцены', note:'арки, глазки', view:'Вид от зрителя.',
-      where:`Задняя стенка дворца Ирода. Две арки ${fmt(A.w)} × ${fmt(A.h)}, в ${fmt(A.m)} см от боковин, прямо над выходами рельса. Глазки нижнего кукловода — над левой аркой. Зажат между полом нижней сцены и потолком.`,
-      make:[CNC('back-lower', 'фанеры 6 мм'), `Арки — верх полукругом R${fmt(A.w*5)} мм, глазки Ø15 мм.`,
-        'Вариант: вместо фанеры — плотная бумага, картон или ткань того же размера. Арки и глазки тогда вырезаются ножом.']},
-    'back-upper': {name:'Задник верхней сцены', note:'арки, глазки', view:'Вид от зрителя.',
-      where:`Задняя стенка «неба». Две арки ${fmt(A.w)} × ${fmt(A.h)}, в ${fmt(A.m)} см от боковин, над выходами рельса. Глазки верхнего кукловода — над правой аркой. Зажат между полом верхней сцены и крышкой.`,
-      make:[CNC('back-upper', 'фанеры 6 мм'), `Арки — верх полукругом R${fmt(A.w*5)} мм, глазки Ø15 мм.`,
-        'Вариант: вместо фанеры — плотная бумага, картон или ткань того же размера.']},
+        `Доска шире сцены на две канавки: по ${gr} мм с каждой стороны заходит в боковину. По ширине — без зазора, по толщине — от руки.`,
+        'Вырез под середину — по картонному макету: дуга окружности, её центр и радиус на чертеже.',
+        'Прошкурить края.']},
+    'floor-center': {name:'Середина нижней сцены', note:'держится на заднике', view:'Вид сверху, передний край (зритель) внизу, задний край вверху.',
+      where:`Часть нижнего пола внутри дуги рельса, с проёмом трона ${fmt(th.w)} × ${fmt(th.d)} у задника и щелью от трона вниз к рельсу. Ни к боковинам, ни к внешней доске она не крепится: её держит задник — его нижние шипы вклеены в два выреза на заднем крае середины. Между серединой и внешней доской остаётся щель рельса ${fmt(P.slotW*10)} мм.`,
+      make:[CNC('floor-center', 'фанеры 10 мм'), 'Вырезы на заднем крае — под нижние шипы задника, размер в размер.', 'Прошкурить края: по ним ходит шкант куклы.']},
+    'throne-base': {name:'Площадка трона', note:'вкладыш в проём середины', view:'Вид сверху.',
+      where:'Закрывает проём трона в середине нижнего пола, вровень с полом. На ней трон с Иродом; по сигналу она проваливается вниз до дна. Чем держать её снизу — решаем на месте.',
+      make:[CNC('throne-base', 'фанеры 10 мм'), `На 1 мм с каждой стороны меньше проёма, чтобы ходила свободно: ${fmt(th.w - .2)} × ${fmt(th.d - .2)}.`]},
+    'floor-upper': {name:'Пол верхней сцены', note:'внешняя доска', view:'Вид сверху, передний край (зритель) внизу, задний край вверху. Ось рельса — штрихпунктир.',
+      where:`Пол «неба». Рельс — та же дуга, что на нижнем полу, только без проёмов и поперечных вырезов: от заднего края под левой аркой вперёд, дугой мимо пещеры и назад под правую арку. Пастухи и волхвы выходят из одной арки и уходят в другую. Дуга отрезает середину пола — это отдельная доска на заднике. Эта, внешняя, доска задвигается в канавки боковин до упора в пояс.`,
+      make:[CNC('floor-upper', 'фанеры 10 мм'), `Как нижний пол: шире сцены на ${gr} мм с каждой стороны, по ширине без зазора, по толщине — от руки.`, 'Прошкурить края.']},
+    'floor-upper-center': {name:'Середина верхней сцены', note:'держится на заднике', view:'Вид сверху, передний край (зритель) внизу, задний край вверху.',
+      where:`Часть верхнего пола внутри рельса, на ней стоит пещера. Её держит задник верхней сцены: его нижние шипы вклеены в два выреза на заднем крае середины. Между серединой и внешней доской остаётся щель рельса ${fmt(P.slotW*10)} мм.`,
+      make:[CNC('floor-upper-center', 'фанеры 10 мм'), 'Вырезы на заднем крае — под нижние шипы задника, размер в размер.', 'Прошкурить края: по ним ходит шкант куклы.']},
+    'back-lower': {name:'Задник нижней сцены', note:'держит середину пола', view:'Вид от зрителя.',
+      where:`Задняя стенка дворца Ирода, только фанерная: на ней держится середина нижнего пола. Два шипа снизу вклеены в вырезы середины, два шипа сверху входят в вырезы на заднем крае потолка, по шипу на торцах — в вырезы на заднем крае боковин; концами задник стоит на внешней доске пола. Две арки ${fmt(A.w)} × ${fmt(A.h)}, в ${fmt(A.m)} см от боковин, над выходами рельса. Глазки нижнего кукловода — над левой аркой.`,
+      make:[CNC('back-lower', 'фанеры 6 мм'), `Шипы ${fmt(T.low.backTab.w)} × ${fmt(T.tf)} см снизу и сверху, ${fmt(T.low.sideTab)} × ${fmt(T.ts)} см на торцах. Арки — верх полукругом R${fmt(A.w*5)} мм, глазки Ø15 мм.`]},
+    'back-upper': {name:'Задник верхней сцены', note:'держит середину пола', view:'Вид от зрителя.',
+      where:`Задняя стенка «неба», фанерная: как и внизу, на ней держится середина пола. Два шипа снизу вклеены в вырезы середины верхнего пола, два шипа сверху входят в вырезы на заднем крае крышки, по шипу на торцах — в вырезы на заднем крае боковин; концами задник стоит на внешней доске. Две арки ${fmt(A.w)} × ${fmt(A.h)}, в ${fmt(A.m)} см от боковин, над выходами рельса. Глазки верхнего кукловода — над правой аркой.`,
+      make:[CNC('back-upper', 'фанеры 6 мм'), `Шипы ${fmt(T.low.backTab.w)} × ${fmt(T.tf)} см снизу и сверху, ${fmt(T.low.sideTab)} × ${fmt(T.ts)} см на торцах. Арки — верх полукругом R${fmt(A.w*5)} мм, глазки Ø15 мм.`]},
     apron: {name:'Фартук', note:'', view:'Вид от зрителя.',
       where:'Нижняя полоса фасада, 12 см, как на макете: закрывает зону Г, где ходит рука нижнего кукловода, и торцы дна и нижнего пола. Створки её не закрывают. Концами входит шипами в боковины, по нижнему краю через неё проходят шипы дна.',
       make:[CNC('apron', 'фанеры 6 мм'), FIXT]},
@@ -532,9 +570,6 @@ function typeInfo(M) {
     'gable-front': {name:'Фронтон с верхним фризом', note:'одна доска, декор сверху', view:'Вид от зрителя. Контур симметричный.',
       where:`Одна доска 6 мм в плоскости фасада. Нижняя полоса — верхний фриз: на ${fmt(T.hVal2)} см опускается ниже крышки, закрывает её торец и крепится, как фасадные планки: концами шипами в вырезы боковин, шипы крышки проходят через её окна. Выше крышки — кокошник во всю ширину корпуса со звездой, сзади фонарик и матовый фильтр. Форму кокошника можно поменять.`,
       make:[CNC('gable-front', 'фанеры 6 мм'), FIXT]},
-    'throne-base': {name:'Площадка трона', note:'вкладыш в проём пола', view:'Вид сверху.',
-      where:'Закрывает проём трона в нижнем полу, вровень с полом. На ней трон с Иродом; по сигналу она проваливается вниз до дна. Чем держать её снизу — решаем на месте.',
-      make:[CNC('throne-base', 'фанеры 10 мм'), `На 1 мм с каждой стороны меньше проёма, чтобы ходила свободно: ${fmt(th.w - .2)} × ${fmt(th.d - .2)}.`]}
   };
 }
 function partTypes(M) {
@@ -679,7 +714,7 @@ function audit(M) {
       const cyl = puppetCyl(M, tier, q[0], q[1]), y0 = Math.min(...cyl.map(c => c.y0)), y1 = Math.max(...cyl.map(c => c.y1));
       const nb = near(q[0] - 4.2, q[0] + 4.2, y0, y1, q[1] - 4.2, q[1] + 4.2);
       cyl.forEach(c => nb.forEach(({p, b}) => {
-        if (c.through && p.id === fid) return;
+        if (c.through && (p.id === fid || p.id === fid + 'c')) return;
         const d = cylBoxPen(c, b); if (d > TOL) R.pup.push({tier, x:q[0], z:q[1], a:c.n, b:p.name, d});
       }));
       R.handSteps++;
@@ -735,28 +770,37 @@ function checks(M) {
       if (d < m && d > 1e-6 && wood([(q[0] + c[0])/2, (q[1] + c[1])/2])) m = d; }))));
     return m; };
   const mi = {side:1e9, front:1e9, back:1e9, gap:1e9};
-  ['floor1', 'floor2'].forEach(id => { const {S, cuts} = cutsOf(id);
+  ['floor1', 'floor1c', 'floor2', 'floor2c'].forEach(id => { const {S, cuts} = cutsOf(id);
     const inner = S.outer.filter(q => q[0] > S.bb[0] + .01 && q[0] < S.bb[2] - .01 && q[1] > S.bb[1] + .01 && q[1] < S.bb[3] - .01);
     inner.concat(...cuts).forEach(q => { mi.side = Math.min(mi.side, q[0], W - q[0]); mi.front = Math.min(mi.front, q[1]); });
     cuts.forEach(c => c.forEach(q => { mi.back = Math.min(mi.back, Dp - q[1]); }));
     mi.gap = Math.min(mi.gap, neck(S)); });
   ok(mi.side >= 2.5 && mi.front >= 2.5 && mi.back >= 2, `Вырезы полов не подходят к краям: до боковины не меньше ${fmt(mi.side)}, до рампы — ${fmt(mi.front)}` + (mi.back < 1e8 ? `, проём в углу до заднего края — ${fmt(mi.back)}` : '') + ' (нужно 2,5).');
-  const br = Math.min(M.FL.info.bridge, M.FU.info.bridge);
-  ok(br >= 2 && mi.gap >= 2, `Каждый пол — одна доска: правее центра в рельсе разрыв ${fmt(br)}, без него середина пола выпала бы; самая узкая перемычка дерева между вырезами ${fmt(mi.gap)} (нужно не меньше 2).`);
+  ok(mi.gap >= 2, `Каждый рельс сплошной и делит свой пол на две доски: внешнюю в канавках боковин и середину на фанерном заднике. Самая узкая перемычка дерева ${fmt(mi.gap)} (нужно не меньше 2).`);
   { // все вырезы с чертежа есть в контуре, который идёт в файлы для станка и в 3D: на оси каждой щели и в центре проёма — пустота
     const miss = [];
-    ['floor1', 'floor2', 'backL', 'backU', 'gableF'].forEach(id => { const p = M.parts.find(q => q.id === id), S = boardShape(p), sh = q => [q[0], q[1]];
+    ['backL', 'backU', 'gableF'].forEach(id => { const p = M.parts.find(q => q.id === id), S = boardShape(p), sh = q => [q[0], q[1]];
       p.face.prims.forEach(pr => { const ins = pl => { const L = plen(pl); return Array.from({length:41}, (_, i) => along(pl, (.05 + (L - .1)*i/40)/L)); };   // без самых концов: они лежат на кромке
       const pts = pr.t === 'circle' ? [pr.c] : pr.t === 'stroke' ? ins(pr.pts) : [pr.pts.reduce((m, q) => [m[0] + q[0]/pr.pts.length, m[1] + q[1]/pr.pts.length], [0, 0])];
         if (pr.role === 'pocket') return;
         if (pts.some(q => solidAt(S, q[0], q[1], S.t/2))) miss.push(p.name + ': ' + (pr.k || pr.role)); }); });
+    [['floor1', M.FL.info, 'Нижний пол'], ['floor2', M.FU.info, 'Верхний пол']].forEach(([id, F, nm]) => { // пол из двух досок: на оси рельса, вырезов, щели трона и в центрах проёмов — пустота в обеих досках
+      const S1 = boardShape(M.parts.find(p => p.id === id)), S2 = boardShape(M.parts.find(p => p.id === id + 'c'));
+      const ins = pl => { const L = plen(pl); return Array.from({length:81}, (_, i) => along(pl, (.05 + (L - .1)*i/80)/L)); };
+      F.strokes.concat(F.cross).forEach(pl => { if (ins(pl).some(q => solidAt(S1, q[0], q[1], .5) || solidAt(S2, q[0], q[1], .5))) miss.push(nm + ': рельс и вырезы'); });
+      F.holes.forEach(h => { if (solidAt(S1, h.c[0], h.c[1], .5) || solidAt(S2, h.c[0], h.c[1], .5)) miss.push(nm + ': проём'); });
+      if (F.throne && solidAt(S2, F.throne.x, F.throne.z, .5)) miss.push(nm + ': проём трона'); });
     ok(!miss.length, 'Все щели, вырезы и проёмы с чертежей есть в контурах для станка и в 3D' + (miss.length ? ` — нет: ${[...new Set(miss)].join('; ')}.` : '.')); }
   { // контур каждого пола — простой многоугольник: иначе станок и 3D получат перехлёст
     const cr = (o, a, b) => (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
     const X = (a, b, c, d) => { const d1 = cr(c, d, a), d2 = cr(c, d, b), d3 = cr(a, b, c), d4 = cr(a, b, d); return ((d1 > 1e-9 && d2 < -1e-9) || (d1 < -1e-9 && d2 > 1e-9)) && ((d3 > 1e-9 && d4 < -1e-9) || (d3 < -1e-9 && d4 > 1e-9)); };
-    let bad = 0; ['floor1', 'floor2'].forEach(id => { const S = boardShape(M.parts.find(p => p.id === id)); [S.outer].concat(S.holes).forEach(pl => { const n = pl.length;
+    let bad = 0; ['floor1', 'floor1c', 'floor2', 'floor2c'].forEach(id => { const S = boardShape(M.parts.find(p => p.id === id)); [S.outer].concat(S.holes).forEach(pl => { const n = pl.length;
       for (let i = 0; i < n && !bad; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; if (X(pl[i], pl[(i + 1) % n], pl[j], pl[(j + 1) % n])) { bad++; break; } } }); });
     ok(!bad, 'Контуры вырезов в полах без перехлёстов: файл для станка режется одним проходом по каждому контуру.'); }
+  { // поперечные вырезы не наезжают на проёмы у арок: вдоль рельса между краем проёма и краем выреза — не меньше 1,5
+    const F = M.FL.info, r2 = P.slotW/2; let g = Infinity;
+    F.crosses.forEach(x => F.holes.slice(0, 2).forEach(h => { g = Math.min(g, Math.hypot(x.c[0] - h.c[0], x.c[1] - h.c[1]) - h.r - r2); }));
+    ok(g >= 1.5, `Поперечные вырезы нижнего пола не наезжают на проёмы у арок: между ними по рельсу ${fmt(g)} (нужно не меньше 1,5).`); }
   const exitOk = [[M.FL, M.BL, M.L.f1b], [M.FU, M.BU, M.L.f2b]].every(([F, Bk, yb]) => F.info.strokes.every((st, k) => { const x = st[0][0], [a0, a1] = Bk.info.arches[k];
     const free = !M.parts.some(p => p.b.z1 > D - 2.5 && p.b.y1 > yb - 3.5 && p.b.y1 <= yb + .01 && p.b.x0 < x + 1.7 && p.b.x1 > x - 1.7);
     return Math.abs(st[0][1] - Dp) < .01 && x - 2.6 - .3 >= a0 && x + 2.6 + .3 <= a1 && free; }));
@@ -783,7 +827,7 @@ function checks(M) {
     const m = Math.min(...M.star.map(q => [q[0], q[1] - M.gableHb]).map(q => inside(q) ? Math.min(...G.map((a, i) => sd(q, a, G[(i + 1) % G.length]))) : -1));
     ok(m >= 1.5, `Звезда целиком внутри фронтона: до края не меньше ${fmt(m)} (нужно не меньше 1,5).`); }
   { // шипы и канавки: в гнезде нет дерева, шаг наружу через каждую грань гнезда — дерево (вплотную) или край заготовки; сам шип — дерево
-    const bad = [], cnt = {ps:0, pf:0, fs:0, g:0}, e = .05;
+    const bad = [], cnt = {ps:0, pf:0, fs:0, bf:0, bc:0, bs:0}, e = .05;
     M.joints.forEach(j => {
       const host = M.parts.find(p => p.id === j.host), S = boardShape(host), own = boardShape(M.parts.find(p => p.id === j.id)), b = j.b;
       const c = [[b.x0, b.y0, b.z0], [b.x1, b.y1, b.z1]].map(S.from3), lo = [0, 1, 2].map(k => Math.min(c[0][k], c[1][k])), hi = [0, 1, 2].map(k => Math.max(c[0][k], c[1][k]));
@@ -797,7 +841,7 @@ function checks(M) {
       if (!empty || !snug || !filled) bad.push(j.id + ' в ' + host.name);
       if (j.g) cnt[j.g]++;
     });
-    ok(!bad.length, `Шипы стоят в гнёздах вплотную и насквозь: панелей в боковинах — ${cnt.ps}, панелей в фасадных планках и фронтоне — ${cnt.pf}, планок и фронтона в боковинах — ${cnt.fs}; края полов входят в канавки боковин на ${fmt(T.gr*10)} мм` + (bad.length ? ` — не сходится: ${[...new Set(bad)].slice(0, 4).join('; ')}.` : '.'));
+    ok(!bad.length, `Шипы стоят в гнёздах вплотную и насквозь: панелей в боковинах — ${cnt.ps}, панелей в фасадных планках и фронтоне — ${cnt.pf}, планок и фронтона в боковинах — ${cnt.fs}, задников в серединах полов — ${cnt.bf}, в потолке и крышке — ${cnt.bc}, в боковинах — ${cnt.bs}; края полов входят в канавки боковин на ${fmt(T.gr*10)} мм` + (bad.length ? ` — не сходится: ${[...new Set(bad)].slice(0, 4).join('; ')}.` : '.'));
     const leaves = M.parts.filter(p => /^hinge[LR]\df$/.test(p.id)), hit = leaves.some(l => M.joints.some(j => j.kind === 'tab' && j.host === 'side' + l.id[5] && j.b.y0 < l.b.y1 + 1 && j.b.y1 > l.b.y0 - 1 && j.b.z0 < l.b.z1 && j.b.z1 > l.b.z0));
     ok(M.fascia.every(f => f.tab), 'У каждой фасадной планки есть место под шипы в боковины, не занятое петлями створок.');
     ok(leaves.length && !hit, 'Петли створок не попадают на торцы шипов: шурупы петель идут в целую фанеру боковины.'); }
@@ -812,10 +856,10 @@ function checks(M) {
   return out;
 }
 const STEPS = [
-  {t:'Корпус на шипах', ids:['sideL','sideR','bottom','ceil','top'], types:['side','panel'], sheets:['side'],
+  {t:'Корпус на шипах', ids:['sideL','sideR','bottom','ceil','top'], types:['side','panel','ceil'], sheets:['side'],
    text:'Боковины и три панели — дно, потолок нижней сцены, крышка — вставляются друг в друга шипами. Сначала насухо, потом на клей.',
    do:['Сначала собрать насухо, без клея. Положить левую боковину на стол внутренней стороной (с канавками) вверх.',
-     'Вставить в её гнёзда шипы трёх панелей: дно — в вырезы по нижнему краю, крышку — в вырезы по верхнему, потолок — в окна посередине. Панели одинаковые; передние шипы — к переднему краю боковины.',
+     'Вставить в её гнёзда шипы трёх панелей: дно — в вырезы по нижнему краю, крышку — в вырезы по верхнему, потолок нижней сцены — в окна посередине. Передние шипы панелей — к переднему краю боковины; вырезы на заднем крае потолка — назад.',
      'Сверху надеть правую боковину канавками внутрь, совместить все девять шипов и осадить киянкой через брусок. Гнёзда вплотную: если шип не идёт, подшкурить шип, а не гнездо.',
      'Разобрать, нанести ПВА в гнёзда и на шипы, собрать снова и стянуть струбцинами или ремнём. Проверить, что диагонали фасада равны. Вытекший клей стереть сразу.',
      'Когда клей высохнет, торцы шипов снаружи зашкурить заподлицо с боковинами.']},
@@ -829,18 +873,22 @@ const STEPS = [
    do:['Низ створки — на 3 мм выше верха фартука. На каждую створку 2 петли, места на схеме. Петлю ставить на внешний передний угол боковины, иначе створка не откроется на 180°. Шурупы 3×10 с засверловкой Ø2: длиннее нельзя, боковина 10 мм.',
      'Проверить: створки открываются на 180°, между закрытыми створками зазор 2 мм.',
      'Чем держать створки закрытыми (крючок и т. п.), решаем на месте.']},
-  {t:'Пол нижней сцены', ids:['floor1','throneBase'], types:['floor-lower','throne-base'], sheets:['floor-lower','throne-base'],
-   text:'Сцены ставим, когда корпус готов. Пол задвигаем сзади в канавки боковин до упора в фартук, без крепежа: его можно вынуть и переделать.',
-   do:['Завести края пола в нижние канавки боковин и задвинуть сзади до упора в фартук. Ничем не крепить. Если идёт туго — подшкурить края пола.',
-     'Площадку трона вставить в проём трона вровень с полом. Чем держать её снизу, решаем на месте; без опоры она должна свободно падать вниз.']},
+  {t:'Пол нижней сцены', ids:['floor1'], types:['floor-lower'], sheets:['floor-lower'],
+   text:'Сцены ставим, когда корпус готов. Внешнюю доску нижнего пола задвигаем сзади в канавки боковин до упора в фартук, без крепежа.',
+   do:['Завести края доски в нижние канавки боковин и задвинуть сзади до упора в фартук. Ничем не крепить. Если идёт туго — подшкурить края.']},
   {t:'Пол верхней сцены', ids:['floor2'], types:['floor-upper'], sheets:['floor-upper'],
-   text:'Как нижний пол: задвигаем сзади в канавки до упора в пояс, без крепежа.',
-   do:['Завести края пола в верхние канавки боковин и задвинуть до упора в пояс между этажами. Ничем не крепить.']},
-  {t:'Задники', ids:['backL','backU'], types:['back-lower','back-upper'],
-   text:'Задники ставим сзади враспор, без клея.',
-   do:['Нижний задник завести сзади между нижним полом и потолком, верхний — между верхним полом и крышкой. Арки — прямо над выходами рельса. Не клеить: если сцена поменяется, задник вынимают.',
-     'Бумажный или тканевый задник прибить строительным степлером к задним торцам боковин, пола и потолка (крышки).',
-     'Чтобы вынуть пол: снять задник и вытянуть пол назад по канавкам.']},
+   text:'Как нижний: внешнюю доску задвигаем сзади в канавки до упора в пояс, без крепежа.',
+   do:['Завести края доски в верхние канавки боковин и задвинуть до упора в пояс между этажами. Ничем не крепить.']},
+  {t:'Задник нижней сцены с серединой пола', ids:['backL','floor1c','throneBase'], types:['back-lower','floor-center','throne-base'], sheets:['floor-center', 'throne-base'],
+   text:'Середина нижнего пола приклеена к заднику. Блок задвигается сзади целиком.',
+   do:['На столе: вставить нижние шипы задника в вырезы на заднем крае середины пола и проклеить. Проверить угольником, что задник стоит ровно под прямым углом.',
+     'Когда клей высохнет, задвинуть блок сзади: середина входит в вырез внешней доски, верхние шипы задника — в вырезы на заднем крае потолка, торцевые — в вырезы на заднем крае боковин, концами задник ложится на внешнюю доску.',
+     'Площадку трона вставить в проём трона вровень с полом. Чем держать её снизу, решаем на месте; без опоры она должна свободно падать вниз.',
+     'Чтобы поменять сцену, блок вытягивают назад.']},
+  {t:'Задник верхней сцены с серединой пола', ids:['backU','floor2c'], types:['back-upper','floor-upper-center'], sheets:['floor-upper-center'],
+   text:'Так же, как внизу: середина верхнего пола приклеена к заднику, блок задвигается сзади.',
+   do:['На столе вклеить нижние шипы задника в вырезы середины верхнего пола, проверить прямой угол.',
+     'Задвинуть блок сзади: середина входит в вырез внешней доски, верхние шипы задника — в вырезы на заднем крае крышки, торцевые — в вырезы боковин.']},
   {t:'Фронтон с верхним фризом', ids:['gableF','starLamp'], types:['gable-front'], sheets:['gable-front'],
    text:'Фронтон — одна доска с верхним фризом, ставится как фасадные планки.',
    do:['Сзади за звездой приклеить матовый фильтр (цветная пластиковая папка) и закрепить фонарик.',
