@@ -251,7 +251,7 @@ const PRIM_TEXT = {
   eye:(p, n) => 'глазки Ø' + fmt(p.r*2) + (n > 1 ? ', ' + n + ' шт' : ''), 
   rmortise:(p, n) => { const e = ext(p.pts); return 'прорези под шипы боковины ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   cross:(p, n) => 'поперечный вырез ' + fmt(Math.hypot(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1])) + ' × ' + fmt(p.w) + (n > 1 ? ', ' + n + ' шт' : ''),
-  mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы потолка ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна — вырезы с края, спереди — под планки, сзади — под задники, сверху — шипы в скаты'; },
+  mortise:(p, n) => { const e = ext(p.pts); return 'гнёзда под шипы ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : '') + '; у дна — вырезы с края, спереди — под планки, сзади — под задники, сверху — шипы в скаты'; },
   fmortise:(p, n) => { const e = ext(p.pts); return 'окна под передние шипы панели ' + fmt(e.maxU[0] - e.minU[0]) + ' × ' + fmt(e.maxV[1] - e.minV[1]) + ' насквозь' + (n > 1 ? ', ' + n + ' шт' : ''); },
   pocket:(p, n) => 'канавка под пол глубиной ' + fmt(p.depth*10) + ' мм, с внутренней стороны' + (n > 1 ? ', ' + n + ' шт' : '')
 };
@@ -273,13 +273,12 @@ const PANEL = c => tabNote((a, b, n) => `шипы ${a} × ${b} насквозь 
 const FACE = p => p.face.outline, FASC = tabNote((a, b, n) => `шипы ${a} × ${b} на концах, в вырезы боковин`, 'tab', 'fs');
 const SPEC = {
   side:{rep:'sideL', view:'inner', outline:FACE, ords:shapeOrds, asm:c => { const xs = [], ys = [];
-    ['bottom','floor1','ceil','floor2'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); ys.push(Y(e.minV), Y(e.maxV)); } });
+    ['bottom','floor1','floor2'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); ys.push(Y(e.minV), Y(e.maxV)); } });
     ['floor1','backL'].forEach(id => { const n = c.nb(id); if (n) { const e = ext(n.poly); xs.push(X(e.minU)); } });
     return {xs, ys}; }},
   panel:{rep:'bottom', view:'top', outline:FACE, ords:shapeOrds, notes:PANEL},
   'floor-lower':{rep:'floor1', view:'top', outline:FACE, ords:c => lowerOrds(c, false), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, false).concat(TONGUE(c))},
   'floor-center':{rep:'floor1c', view:'top', outline:FACE, ords:c => lowerOrds(c, true), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, true)},
-  ceil:{rep:'ceil', view:'top', outline:FACE, ords:shapeOrds, notes:c => PANEL(c).concat((() => { const F = c.M.FL.info, [x0, x1] = F.tabsX[0], u = c.fc([x0, V.P.D + V.T.tp]); return [{x:u[0], y:u[1], text:`вырезы под верхние шипы задника ${fmt(x1 - x0)} × ${fmt(V.T.tp)}, 2 шт`}]; })())},
   'floor-upper':{rep:'floor2', view:'top', outline:FACE, ords:c => lowerOrds(c, false), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, false).concat(TONGUE(c))},
   'floor-upper-center':{rep:'floor2c', view:'top', outline:FACE, ords:c => lowerOrds(c, true), extra:(S, c) => lowerAxis(S, c), notes:c => lowerNotes(c, true)},
   roof:{rep:'roofL', view:'top', outline:FACE, ords:c => { const xs = [], ys = [];
@@ -289,7 +288,7 @@ const SPEC = {
       return [{x:q[0], y:q[1], text:`отверстия под шканты Ø${fmt(R.dowel.d*10)} в торце, горизонтально, ${R.dowel.n} шт`},
         {x:r[0], y:r[1], text:`конёк: торец скосить на ${deg}°, снизу клин ${fmt(R.bev*10)} мм`},
         {x:0, y:c.fc([0, R.RT[0][1] + 1])[1], text:`нижний край: свес ${fmt(R.ov)} за боковину; скат под ${fmt(L.th*180/Math.PI)}°`}]; }},
-  'back-lower':{rep:'backL', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы потолка, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
+  'back-lower':{rep:'backL', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(SIDETAB(c))},
   'back-upper':{rep:'backU', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы крышки, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
   apron:{rep:'apron', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},
   frieze:{rep:'frieze', view:'front', outline:FACE, ords:shapeOrds, notes:FASC},

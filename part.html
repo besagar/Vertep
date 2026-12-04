@@ -52,7 +52,7 @@
 const {$} = SITE, {fmt, esc, MAT, ORDER} = V;
 const M = V.model(180), types = V.partTypes(M), byId = new Map(types.flatMap(t => [[t.id, t]].concat((t.aliases || []).map(a => [a, t]))));
 let id = new URLSearchParams(location.search).get('id');
-const OLD = {bottom:'panel', ceiling:'panel', top:'roof', 'hatch-half':'floor-center', 'hatch-lid':'floor-center', 'throne-base':'floor-center', cleat:'side', rib:'panel', 'gable-bar':'roof', 'top-fascia':'roof', 'gable-front':'roof', frieze:'apron'};   // старые адреса карточек
+const OLD = {bottom:'panel', ceiling:'panel', ceil:'panel', top:'roof', 'hatch-half':'floor-center', 'hatch-lid':'floor-center', 'throne-base':'floor-center', cleat:'side', rib:'panel', 'gable-bar':'roof', 'top-fascia':'roof', 'gable-front':'roof', frieze:'apron'};   // старые адреса карточек
 if (!byId.has(id) && OLD[id]) id = OLD[id];
 if (!byId.has(id)) id = ORDER[0];
 const t = byId.get(id), idx = types.indexOf(t), own = [t.id].concat(t.aliases || []);
