@@ -209,13 +209,6 @@ function create(host, opts) {
   /* люк: крышка и подвижное крыло петли откидываются вместе, цикл 4 с */
   function setLidAngle(deg) { R.objs.forEach(o => { if (o.userData.part.lidHinged) o.rotation.x = -deg*Math.PI/180; }); R.need = true; }
   function animLid(t) { const k = (t/1000) % 4, e = q => q*q*(3 - 2*q); setLidAngle(100*(k < 1.2 ? e(k/1.2) : k < 2.2 ? 1 : k < 3.4 ? 1 - e((k - 2.2)/1.2) : 0)); }
-  /* провал трона, цикл 5 с: площадку отпускают, она с троном и Иродом падает до дна, потом возвращается */
-  function animThrone(t) {
-    const k = (t/1000) % 5, e = q => q*q*(3 - 2*q), M = R.M, dmax = M.L.f1b - M.L.b1;
-    const drop = k < .6 ? 0 : k < 1.4 ? dmax*(Math.min(1, (k - .6)/.8))**2 : k < 3.6 ? dmax : k < 4.4 ? dmax*(1 - e((k - 3.6)/.8)) : 0;
-    R.groups.throne.position.y = -drop; R.need = true;
-  }
-  function setThrone(on) { st.throne = on; if (!on && R.groups) R.groups.throne.position.y = 0; R.need = true; }
   function setLid(on) { st.lid = on; if (!on) setLidAngle(0); R.need = true; }
   function stopAnim() { st.anim = false; const pp = R.M.pups[0], o = R.pups.get('pu1'); if (o) o.position.set(pp.x, 0, -pp.z); R.need = true; }
   function pick(e) {
@@ -232,14 +225,15 @@ function create(host, opts) {
     const bOf = ids => { box.makeEmpty(); ids.forEach(id => { const o = R.objs.get(id); if (o) box.expandByObject(o); }); return box.clone(); };
     const corpusIds = M.parts.filter(p => p.group === 'corpus' && ['carcass','floor','back-warm','back-cold','fascia'].includes(p.cat)).map(p => p.id);
     const sz = new THREE.Vector3(); bOf(corpusIds).getSize(sz);
+    const hz = new THREE.Vector3(); bOf(corpusIds.concat(['roofL', 'roofR'])).getSize(hz);   // со скатами: от низа дна до конька
     const add = (t, a, b) => rows.push({t, a, b});
-    add('Ширина корпуса', M.Wout, sz.x); add('Высота корпуса', M.Hc, sz.y); add('Глубина корпуса', M.Dc, sz.z);
+    add('Ширина корпуса', M.Wout, sz.x); add('Высота корпуса до конька', M.Hc, hz.y); add('Глубина корпуса', M.Dc, sz.z);
     add('Отметка пола нижней сцены', L.f1, bOf(['floor1']).max.y); add('Отметка пола верхней сцены', L.f2, bOf(['floor2']).max.y);
-    add('Верх фронтона', L.roof, bOf(['gableF']).max.y);
+    add('Отметка конька', L.roof, bOf(['roofL', 'roofR']).max.y);
     let dsz = 0; const dl = R.objs.get('doorL'); if (dl) dl.traverse(o => { if (o.geometry) { o.geometry.computeBoundingBox(); dsz = o.geometry.boundingBox.max.x - o.geometry.boundingBox.min.x; } });
     add('Ширина створки', M.dw, dsz);
     let dhz = 0; if (dl) dl.traverse(o => { if (o.geometry) { dhz = o.geometry.boundingBox.max.y - o.geometry.boundingBox.min.y; } });
-    add('Высота створки', M.dh, dhz);
+    add('Высота створки (у середины)', M.dhc, dhz);
     R.groups.roof.position.y = ry; root.updateMatrixWorld(true);
     // щель верхнего пола: в контуре, из которого построена 3D-доска, на оси щели — дыра, в 2,5 см поперёк — дерево
     const f2 = R.objs.get('floor2'), S = f2 && f2.userData.shape, f2c = R.objs.get('floor2c'), S2 = f2c && f2c.userData.shape;   // пол из двух досок: дерево — в любой из них
@@ -265,10 +259,10 @@ function create(host, opts) {
   const mq = window.matchMedia('(prefers-color-scheme: dark)'); (mq.addEventListener ? mq.addEventListener('change', themeBg) : mq.addListener(themeBg));
   new MutationObserver(themeBg).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
   themeBg();
-  const loop = t => { if (st.anim) { animPup(t); R.need = true; } if (st.lid) animLid(t); if (st.throne) animThrone(t); if (R.need) { R.need = false; renderer.render(scene, st.ortho ? camO : camP); } requestAnimationFrame(loop); };
+  const loop = t => { if (st.anim) { animPup(t); R.need = true; } if (st.lid) animLid(t); if (R.need) { R.need = false; renderer.render(scene, st.ortho ? camO : camP); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   rebuild();
-  return {st, R, rebuild, apply, setDoor, preset, frame, measure, stopAnim, setLid, setThrone, get M() { return R.M; }};
+  return {st, R, rebuild, apply, setDoor, preset, frame, measure, stopAnim, setLid, get M() { return R.M; }};
 }
 window.VV = {create};
 })();
