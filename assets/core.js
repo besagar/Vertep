@@ -13,10 +13,10 @@ const DEF = {W:58, D:28.8, hStand:75, hG:10, hV:36, hB:10, hA:24, hRoof:12, slot
    arch — арки-проходы в задниках по шаблону: ширина внизу w, высота h, плечики на высоте sh, уступ st с каждой стороны, верх полукругом;
    low — нижний пол: open — два овальных проёма у передних углов (центр x, z от рампы, полуоси rx, rz), crossIn — внутреннее плечо
    косого выреза за рельсом, stemZ — докуда щель от низа дуги идёт к рампе; roof — скаты: ov — свес за боковину вдоль ската,
-   fingers — число зубьев гребёнки у конька (чётное: оба ската — одна заготовка) */
+   dowel — шканты в стыке скатов на коньке (диаметр d, длина l, штук n) */
 const T = {ts:1.0, tf:1.0, tp:0.6, td:0.6, tr:0.6, tg:0.6, gr:0.2, tab:6, tabM:3, hVal:0, head:4, dg:0.3,
-  arch:{w:10, h:20, m:5, sh:14, st:1}, low:{open:{x:9.5, z:6.4, rx:4.5, rz:3.5}, crossIn:7, stemZ:4.4, backTab:{w:4, off:10}, sideTab:8},
-  roof:{ov:1.5, fingers:4}};
+  arch:{w:10, h:19, m:5, sh:13.5, st:1}, low:{open:{x:9.5, z:6.4, rx:4.5, rz:3.5}, crossIn:7, stemZ:4.4, backTab:{w:4, off:10}, sideTab:8},
+  roof:{ov:1.5, dowel:{d:.4, l:1.6, n:3}}};
 const RANGES = [
   ['W','ширина сцены',50,100,1], ['D','глубина сцены',25,45,0.2], ['hStand','подставка',40,110,1],
   ['hG','зона руки Г (низ)',8,26,0.5], ['hV','нижняя сцена В',20,45,0.5], ['hB','зона руки Б (пояс)',8,26,0.5],
@@ -36,8 +36,9 @@ const fmt = v => { const x = r1(v); return (Number.isInteger(x) ? String(x) : x.
 /* Уровни по высоте. Крышки нет: боковины кончаются на карнизе t0 (t1 = t0), выше — два ската.
    Скат лежит нижней пластью на внешнем верхнем ребре боковины и поднимается к коньку под углом th.
    yu — низ конька (там сходятся нижние пласти скатов над серединой сцены), apex — верх конька по пластям,
-   roof — самая высокая точка скатов: торцы зубьев гребёнки на коньке. Угол подбирается так, чтобы roof − t0 = hRoof. */
-function roofRise(th) { const a = P.W/2 + T.ts, tf = T.tf; return a*Math.tan(th) + tf/(2*Math.cos(th)) + tf*Math.cos(th); }
+   roof — самая высокая точка: конёк. Скаты стыкуются на коньке на ус — торцы скошены по вертикали x = W/2, верхние пласти
+   сходятся ровно в apex, ничего не выступает (roof = apex). Угол подбирается так, чтобы roof − t0 = hRoof. */
+function roofRise(th) { const a = P.W/2 + T.ts, tf = T.tf; return a*Math.tan(th) + tf/Math.cos(th); }
 function levels() {
   const tf = T.tf, y0 = P.hStand, b1 = y0 + tf, f1b = b1 + P.hG, f1 = f1b + tf, c0 = f1 + P.hV, c1 = c0 + tf,
         f2b = c1 + P.hB, f2 = f2b + tf, t0 = f2 + P.hA, t1 = t0;
@@ -253,7 +254,7 @@ function model(doorDeg, opt) {
   const Wout = W + 2*ts, Dc = D + 2*tp, Hc = L.roof - L.y0, half = Wout/2, dw = half - 0.1, dg = T.dg, yd0 = L.f1 + dg;
   const dh = roofTop(-ts) - dg - yd0, dhc = roofTop(-ts + dw) - dg - yd0;
   // корпус на шипах: дно и потолок нижней сцены проходят шипами насквозь через боковины; полы задвигаются сзади в канавки боковин;
-  // скаты лежат на боковинах, шипы на верхнем крае боковин проходят сквозь прорези скатов; на коньке скаты сцеплены гребёнкой
+  // скаты лежат на боковинах, шипы на верхнем крае боковин проходят сквозь прорези скатов; на коньке скаты стыкуются на ус на шкантах
   const Dp = D + tp, TB3 = tabsAlong(Dp), gr = T.gr, joints = [];
   const FL = lowerFloor(), FU = upperFloor(), BL = backPrims('lower', FL.info.exits), BU = backPrims('upper', FU.info.exits);
   const parts = [], B = (x0,x1,y0,y1,z0,z1) => ({x0,x1,y0,y1,z0,z1});
@@ -281,7 +282,7 @@ function model(doorDeg, opt) {
     .map(([id, y0, y1, pid, py0, py1]) => ({id, y0, y1, pid, py0, py1, tab:fTab(y0, y1)}));
   const BT = [(L.f1 + L.c0)/2, (L.f2 + L.t0)/2].map(yc => [yc - T.low.sideTab/2, yc + T.low.sideTab/2]);
   // шипы боковин в скаты: по глубине — симметрично относительно середины корпуса (оба ската — одна заготовка),
-  // по высоте — от карниза до верхней пласти ската над внутренней гранью боковины
+  // по высоте — от карниза до верхней пласти ската над внутренней гранью боковины; верх шипа скошен по скату (bevel), снаружи заподлицо
   const RT = [T.tabM, Dc/2 - T.tab/2, Dc - T.tabM - T.tab].map(a => [a, a + T.tab]), rtTop = L.t0 + ts*tn + tf/cs;
   const sideFace = at => {
     let ol = rectPts(0, 0, Dc, L.t0 - L.y0); const prims = [];
@@ -293,7 +294,7 @@ function model(doorDeg, opt) {
     // задники входят шипами на торцах в вырезы на заднем крае боковин (вырезы открыты назад: блок задника задвигается сзади)
     BT.forEach(([y0, y1]) => { ol = splice(ol, rectPts(Dc - tp, y0 - L.y0, Dc, y1 - L.y0)); });
     [[L.f1b, L.f1], [L.f2b, L.f2]].forEach(([y0, y1]) => prims.push({t:'poly', pts:rectPts(tp, y0 - L.y0, Dc, y1 - L.y0), role:'pocket', k:'pocket', depth:gr, at}));
-    return {n:'x', outline:ol, prims};
+    return {n:'x', outline:ol, prims, bevel:{ax:1, end:'max', k:tn, at:at === 'max' ? 1 : 0}};
   };
   // панель корпуса: по три шипа с каждого конца, длина шипа — толщина боковины (насквозь)
   const panelFace = prims => { let ol = rectPts(0, 0, W, Dp); TB3.forEach(([a, b]) => { ol = splice(ol, rectPts(-ts, a, 0, b)); ol = splice(ol, rectPts(W, a, W + ts, b)); });
@@ -348,21 +349,27 @@ function model(doorDeg, opt) {
   add('frieze', 'frieze', 'Пояс между этажами', 'fascia', 'ply6', B(0, W, L.c0-hVal, L.f2, -tp, 0), {face:fasciaFace(FA[1])});
   // скаты: доска 10 мм, в заготовке u — вдоль ската от нижнего края, v — по глубине от переднего края корпуса.
   // Нижняя пласть проходит через внешнее верхнее ребро боковины; свес ov за боковину. Прорези под шипы боковины —
-  // по ширине шипа вплотную, вдоль ската — на всю наклонную тень шипа ts/cos + tf·tg. У конька — гребёнка:
-  // зубья одного ската (длинный конец) заходят в пазы другого (короткий конец); длинный конец перекрывает весь ромб
-  // пересечения скатов, короткий не заходит в него. Число зубьев чётное: правый скат — та же заготовка, повёрнутая на 180°.
-  const RF = T.roof, Lu = RF.ov + (W/2 + ts)/cs, uL = Lu + tf/Math.sin(2*th), uS = Lu - tf/Math.tan(2*th), nF = RF.fingers, fw = Dc/nF;
-  const roofBlank = (() => { let ol = [[0, 0]]; for (let i = 0; i < nF; i++) { const u = i % 2 ? uS : uL; ol.push([u, i*fw], [u, (i + 1)*fw]); } ol.push([0, Dc]);
-    ol = cleanPoly(ol); const sw = ts/cs + tf*tn;
-    return {ol, slots:RT.map(([a, b]) => rectPts(RF.ov, a, RF.ov + sw, b)), sw}; })();
-  const rot180 = pl => pl.map(q => [uL - q[0], Dc - q[1]]);
+  // по ширине шипа вплотную, вдоль ската — на всю наклонную тень шипа ts/cos + tf·tg. На коньке — стык на ус:
+  // торец ската скошен так, что после сборки он стоит отвесно по середине x = W/2; верхняя пласть длиннее нижней на tf·tg.
+  // Скаты встык, торец в торец, на клею и шкантах поперёк стыка (горизонтально, скрыты в теле). Ничего не выступает:
+  // верхние пласти сходятся ровно на коньке. Правый скат — та же заготовка, повёрнутая на 180° (скос тоже снизу).
+  const RF = T.roof, Lu = RF.ov + (W/2 + ts)/cs, Lb = Lu + tf*tn, DW = RF.dowel;
+  const roofBlank = (() => { const sw = ts/cs + tf*tn; return {ol:rectPts(0, 0, Lb, Dc), slots:RT.map(([a, b]) => rectPts(RF.ov, a, RF.ov + sw, b)), sw}; })();
+  const rot180 = pl => pl.map(q => [Lb - q[0], Dc - q[1]]);
   { const E = [-ts - RF.ov*cs, L.t0 - RF.ov*sn];
-    add('roofL', 'roof', 'Скат левый', 'carcass', 'ply10', B(E[0], E[0] + uL, E[1], E[1] + tf, -tp, Dc - tp),
-      {group:'roof', face:{n:'y', outline:roofBlank.ol, prims:roofBlank.slots.map(pts => ({t:'poly', pts, role:'mortise', k:'rmortise'}))}, rot:{axis:'z', angle:th, pivot:[E[0], E[1], 0]}, hosts:['sideL', 'roofR']}); }
+    add('roofL', 'roof', 'Скат левый', 'carcass', 'ply10', B(E[0], E[0] + Lb, E[1], E[1] + tf, -tp, Dc - tp),
+      {group:'roof', face:{n:'y', outline:roofBlank.ol, prims:roofBlank.slots.map(pts => ({t:'poly', pts, role:'mortise', k:'rmortise'})), bevel:{ax:0, end:'max', k:tn, at:1}},
+       rot:{axis:'z', angle:th, pivot:[E[0], E[1], 0]}, hosts:['sideL', 'roofR']}); }
   { const E = [W + ts + RF.ov*cs, L.t0 - RF.ov*sn];
-    add('roofR', 'roof', 'Скат правый', 'carcass', 'ply10', B(E[0] - uL, E[0], E[1], E[1] + tf, -tp, Dc - tp),
-      {group:'roof', face:{n:'y', outline:rot180(roofBlank.ol), prims:roofBlank.slots.map(pts => ({t:'poly', pts:rot180(pts), role:'mortise', k:'rmortise'}))}, rot:{axis:'z', angle:-th, pivot:[E[0], E[1], 0]}, hosts:['sideR', 'roofL']}); }
-  const roof = {Lu, uL, uS, fw, nF, RT, rtTop, sw:roofBlank.sw, ov:RF.ov};
+    add('roofR', 'roof', 'Скат правый', 'carcass', 'ply10', B(E[0] - Lb, E[0], E[1], E[1] + tf, -tp, Dc - tp),
+      {group:'roof', face:{n:'y', outline:rot180(roofBlank.ol), prims:roofBlank.slots.map(pts => ({t:'poly', pts:rot180(pts), role:'mortise', k:'rmortise'})), bevel:{ax:0, end:'min', k:tn, at:1}},
+       rot:{axis:'z', angle:-th, pivot:[E[0], E[1], 0]}, hosts:['sideR', 'roofL']}); }
+  // шканты конька: горизонтально поперёк стыка, по l/2 в каждый скат. Высота — посередине между нижней пластью у стыка
+  // и верхней пластью на конце шканта: запас дерева сверху и снизу одинаковый
+  const dwY = (L.yu + L.apex - DW.l/2*tn)/2, dwZ = Array.from({length:DW.n}, (_, i) => -tp + Dc*(2*i + 1)/(2*DW.n));
+  dwZ.forEach((z, i) => add('dowel' + i, null, 'Шкант конька', 'hw', null, B(W/2 - DW.l/2, W/2 + DW.l/2, dwY - DW.d/2, dwY + DW.d/2, z - DW.d/2, z + DW.d/2),
+    {group:'roof', hosts:['roofL', 'roofR'], dowel:{c:[W/2, dwY, z], r:DW.d/2, l:DW.l}}));
+  const roof = {Lu, Lb, RT, rtTop, sw:roofBlank.sw, ov:RF.ov, dwY, dwZ, dowel:DW, bev:tf*tn};
   const ang = doorDeg * Math.PI / 180;
   const doorOl = left => left ? [[0, 0], [dw, 0], [dw, dhc], [0, dh]] : [[0, 0], [dw, 0], [dw, dh], [0, dhc]];
   add('doorL', 'door', 'Створка левая', 'door', 'ply6', B(-ts, -ts+dw, yd0, yd0+dhc, -tp-td, -tp), {group:'doors', face:{n:'z', outline:doorOl(true), prims:[]}, rotSign:-1, rot:{axis:'y', angle:-ang, pivot:[-ts, 0, -tp-td]}});
@@ -405,6 +412,7 @@ function xform(p, q) {
 }
 function verts(p) {
   if (p.prism) { const o = []; p.prism.poly.forEach(q => { o.push([q[0], q[1], p.prism.z0], [q[0], q[1], p.prism.z1]); }); return o; }
+  if (p.face && p.face.bevel) { const S = boardShape(p), o = []; for (const u of [S.bb[0], S.bb[2]]) for (const v of [S.bb[1], S.bb[3]]) for (const d of [0, S.t]) o.push(xform(p, S.to3(u, v, d))); return o; }
   const b = p.b, o = []; for (const x of [b.x0,b.x1]) for (const y of [b.y0,b.y1]) for (const z of [b.z0,b.z1]) o.push(xform(p, [x,y,z])); return o;
 }
 
@@ -492,14 +500,20 @@ function boardShape(p) {
     poly = cleanPoly(poly);
     const s2 = splice(outer, poly); if (s2) outer = cleanPoly(s2); else holes.push(poly);
   });
-  const to3 = (u, v, d) => n === 'x' ? [b.x0 + d, b.y0 + v, b.z0 + u] : n === 'y' ? [b.x0 + u, b.y0 + d, b.z0 + v] : [b.x0 + u, b.y0 + v, b.z0 + d];
+  // скос торца (конёк ската, верх шипов боковины): у края end по оси ax заготовка короче на k·(t − d) (at = 1) или k·d (at = 0);
+  // в файле для станка контур полный, скос снимается после резки. to3 сдвигает точки этого края по скосу.
+  const bv = p.face && p.face.bevel, bvEnd = bv ? (bv.end === 'max' ? bb[2 + bv.ax] : bb[bv.ax]) : 0, bvSg = bv && bv.end === 'max' ? -1 : 1;
+  const bvRem = d => bv ? bv.k*(bv.at ? t - d : d) : 0;
+  const sh = (u, v, d) => { if (!bv || Math.abs((bv.ax ? v : u) - bvEnd) > 1e-6) return [u, v]; const r = bvSg*bvRem(d); return bv.ax ? [u, v + r] : [u + r, v]; };
+  const to3 = (u0, v0, d) => { const [u, v] = sh(u0, v0, d); return n === 'x' ? [b.x0 + d, b.y0 + v, b.z0 + u] : n === 'y' ? [b.x0 + u, b.y0 + d, b.z0 + v] : [b.x0 + u, b.y0 + v, b.z0 + d]; };
   const from3 = q => n === 'x' ? [q[2] - b.z0, q[1] - b.y0, q[0] - b.x0] : n === 'y' ? [q[0] - b.x0, q[2] - b.z0, q[1] - b.y0] : [q[0] - b.x0, q[1] - b.y0, q[2] - b.z0];
-  return {n, w, h, t, bb, outer, holes, circles, pockets, to3, from3};
+  return {n, w, h, t, bb, outer, holes, circles, pockets, to3, from3, bevel:bv ? {ax:bv.ax, end:bvEnd, sg:bvSg, rem:bvRem} : null};
 }
 const inPoly2 = (q, pl) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1]) + a[0]) c = !c; } return c; };
 /* есть ли дерево в точке заготовки (u, v) на глубине d */
 function solidAt(S, u, v, d) {
   if (d < 0 || d > S.t || !inPoly2([u, v], S.outer)) return false;
+  if (S.bevel) { const B = S.bevel, c = B.ax ? v : u, lim = B.end + B.sg*B.rem(d); if (B.sg < 0 ? c > lim : c < lim) return false; }
   if (S.holes.some(h => inPoly2([u, v], h)) || S.circles.some(c => Math.hypot(u - c.c[0], v - c.c[1]) < c.r)) return false;
   return !S.pockets.some(k => inPoly2([u, v], k.pts) && (k.at === 'max' ? d > S.t - k.depth : d < k.depth));
 }
@@ -540,7 +554,7 @@ function typeInfo(M) {
       where:'Левая и правая стенки корпуса, до карниза. В них входят шипы дна, потолка нижней сцены и фасадных планок, а в канавки с внутренней стороны задвигаются полы. Три шипа на верхнем крае проходят сквозь прорези ската.',
       make:[CNC('side-L', 'фанеры 10 мм') + ' Правая боковина — файл side-R.dxf: она зеркальная.',
         'Сквозные гнёзда: у дна они выходят на нижний край, у потолка — окна посередине. На переднем крае — вырезы под шипы фартука и пояса, на заднем — под торцевые шипы задников.',
-        `Шипы на верхнем крае — высотой ${fmt((R.rtTop - L.t0)*10)} мм: верх шипа вровень с верхней пластью ската у внутренней грани боковины, снаружи он выступает на ${fmt(T.ts*Math.tan(L.th)*10)} мм — после сборки зашкурить заподлицо со скатом.`,
+        `Шипы на верхнем крае — высотой ${fmt((R.rtTop - L.t0)*10)} мм (так в файле): верх шипа вровень с верхней пластью ската у внутренней грани боковины. Снаружи он на ${fmt(T.ts*Math.tan(L.th)*10)} мм выше ската — после сборки сострогать или зашкурить заподлицо со скатом, по уклону ската. На 3D и общих видах шипы показаны уже заподлицо.`,
         `Канавки под полы — с внутренней стороны, глубиной ${gr} мм, от заднего края до упора в ${fmt(T.tp*10)} мм от переднего. В файле они на отдельном слое POCKET. На левой и правой боковине канавки должны смотреть друг на друга.`,
         FIT]},
     panel: {name:'Дно', note:'', view:'Вид сверху, передний край внизу.',
@@ -549,12 +563,13 @@ function typeInfo(M) {
     ceil: {name:'Потолок нижней сцены', note:'вырезы под задник', view:'Вид сверху, передний край внизу.',
       where:'Панель между нижней сценой и зоной руки Б. Шипы — как у дна, передние проходят через пояс. На заднем крае два выреза: в них сзади входят верхние шипы задника нижней сцены, и задник с серединой пола не опрокидывается вперёд.',
       make:[CNC('ceil', 'фанеры 10 мм'), `Вырезы на заднем крае ${fmt(T.low.backTab.w)} × ${fmt(T.tp)} см — размер в размер шипов задника.`]},
-    roof: {name:'Скат', note:'левый и правый — одна заготовка', view:'Заготовка сверху: слева нижний край ската (карниз), справа — конёк с гребёнкой; передний край корпуса внизу.',
-      where:`Два ската над верхней сценой, под углом ${deg}° к горизонту. Крышки и чердака нет: треугольник под скатами — часть верхней сцены, спереди открыт. Скат лежит нижней пластью на внешнем верхнем ребре боковины, свес за боковину ${fmt(R.ov)} см вдоль ската; шипы боковины проходят сквозь три прорези. На коньке скаты сцеплены гребёнкой: ${R.nF} зуба, длинные зубья одного ската входят в пазы другого. Правый скат — та же заготовка, повёрнутая на 180°.`,
-      make:[CNC('roof', 'фанеры 10 мм') + ' Нужно 2 шт.',
+    roof: {name:'Скат', note:'левый и правый — одна заготовка', view:'Заготовка сверху: слева нижний край ската (карниз), справа — конёк; передний край корпуса внизу.',
+      where:`Два ската над верхней сценой, под углом ${deg}° к горизонту. Крышки и чердака нет: треугольник под скатами — часть верхней сцены, спереди открыт. Скат лежит нижней пластью на внешнем верхнем ребре боковины, свес за боковину ${fmt(R.ov)} см вдоль ската; шипы боковины проходят сквозь три прорези. На коньке скаты стыкуются на ус: торцы скошены и после сборки стоят отвесно точно по середине, верхние пласти сходятся в одну линию конька — ничего не торчит. Стык на клею и ${R.dowel.n} скрытых шкантах Ø${fmt(R.dowel.d*10)} мм. Правый скат — та же заготовка, повёрнутая на 180°.`,
+      make:[CNC('roof', 'фанеры 10 мм') + ' Нужно 2 шт. В файле прямоугольник: длина по верхней пласти.',
         `Прорези под шипы боковины ${fmt(R.sw)} × ${tb} см: по ширине шипа вплотную, вдоль ската — с запасом под наклон, клей заполнит зазор.`,
-        `Кромки у конька и у карниза в файле прямые. После сборки торцы зубьев выступают над соседним скатом на ${fmt((L.roof - L.apex)*10)} мм — зашкурить вровень. Под коньком между скатами остаётся щель-ромб на месте коротких концов — замазать или оставить.`,
-        'Сначала насухо: шипы боковин в прорези, зубья в пазы. Потом на ПВА, стянуть ремнём через конёк.']},
+        `Торец у конька скосить: пила наклонена на ${deg}° от прямого реза, по верхней пласти длина остаётся ${fmt(R.Lb*10)} мм (как в файле), по нижней — ${fmt(R.Lu*10)} мм, то есть снизу снимается клин ${fmt(R.bev*10)} мм. Оба ската скашиваются одинаково, клин снимается с нижней пласти — той, что ляжет на боковины. Пробный рез — на обрезке, двумя обрезками проверить, что стык смыкается без щели.`,
+        `Шканты конька: ${R.dowel.n} шт Ø${fmt(R.dowel.d*10)} × ${fmt(R.dowel.l*10)} мм, в торец у конька, по ${fmt(R.dowel.l*5)} мм в каждый скат. Отверстия горизонтальные (когда скат стоит на месте), то есть под углом ${deg}° к пласти; центр на ${fmt((R.dwY - L.yu)*10)} мм выше нижнего ребра торца (по отвесу), по глубине — ${R.dwZ.map(z => fmt((z + T.tp)*10)).join(', ')} мм от переднего края. Сверлить по кондуктору — брусок с отверстием, скошенный на тот же угол; отверстия обоих скатов размечать вместе, приложив торцы.`,
+        'Сначала скаты склеить между собой на столе (ПВА на торцы и в отверстия, шканты), выверив угол по шаблону; потом готовую двускатную крышу опустить сверху прорезями на шипы боковин.']},
     'floor-lower': {name:'Пол нижней сцены', note:'внешняя доска', view:'Вид сверху, передний край (зритель) внизу, задний край со стороны кукловодов вверху. Ось рельса — штрихпунктир.',
       where:`Пол дворца Ирода, по финальной схеме. Рельс — полукруг от заднего края под левой аркой вперёд и назад под правую арку. Дуга отрезает середину пола — это отдельная доска на заднике. Эта, внешняя, доска задвигается краями в канавки боковин до упора в фартук. У передних углов — два овальных проёма ${fmt(O.rx*2)} × ${fmt(O.rz*2)}; от каждого к рельсу — косой вырез по линии к центру дуги, за рельсом он продолжается в середине. От низа дуги к рампе — щель, до края не доходит ${fmt(T.low.stemZ - P.slotW/2)} см.`,
       make:[CNC('floor-lower', 'фанеры 10 мм'),
@@ -630,6 +645,7 @@ function hardware(M) {
     `Петли для створок, карточные ${fmt(5)} × ${fmt(5)} см: ${cnt('Петля створки')/3} шт, к ним шурупы 3×10 (боковина ${fmt(T.ts*10)} мм: длиннее выйдут внутрь)`,
     'Клей ПВА, струбцины или стяжной ремень, киянка, шкурка',
     'Шканты Ø10 мм для кукол: по одному на куклу, ~15 см',
+    `Шканты конька Ø${fmt(T.roof.dowel.d*10)} × ${fmt(T.roof.dowel.l*10)} мм: ${cnt('Шкант конька')} шт`,
     'Всё фанерное вырезается на ЧПУ по файлам из архива; саморезов и брусков в корпусе нет'
   ];
 }
@@ -745,7 +761,11 @@ function audit(M) {
 /* детали, соединённые друг с другом (петля и её створка, штырь в отверстии), друг другу не мешают */
 function joined(a, b) { return (a.hosts && a.hosts.includes(b.id)) || (b.hosts && b.hosts.includes(a.id)) || (a.assembly && a.assembly === b.assembly); }
 /* куски детали для проверок: коробки или призмы {poly, z0, z1} (треугольник задника под скатами) */
-function convexes(p) { return p.solids ? p.solids.map(b => b.poly ? convex({prism:{poly:b.poly, z0:b.z0, z1:b.z1}, b:polyBox(b)}) : convex({b})) : [convex(p)]; }
+function convexes(p) {
+  // доска со скосом (скат, боковина): сечение по x-y одно по всей глубине — призма из углов со скосом
+  if (!p.solids && p.face && p.face.bevel && (!p.rot || p.rot.axis === 'z')) { const vs = verts(p), zs = vs.map(q => q[2]), poly = hull(vs.map(q => [q[0], q[1]]));
+    const s = {poly, z0:Math.min(...zs), z1:Math.max(...zs)}; return [convex({prism:s, b:polyBox(s)})]; }
+  return p.solids ? p.solids.map(b => b.poly ? convex({prism:{poly:b.poly, z0:b.z0, z1:b.z1}, b:polyBox(b)}) : convex({b})) : [convex(p)]; }
 function polyBox(s) { const xs = s.poly.map(q => q[0]), ys = s.poly.map(q => q[1]); return {x0:Math.min(...xs), x1:Math.max(...xs), y0:Math.min(...ys), y1:Math.max(...ys), z0:s.z0, z1:s.z1}; }
 function penList(A, B) { let m = -Infinity; A.forEach(a => B.forEach(b => { m = Math.max(m, penetration(a, b)); })); return m; }
 /* точка ящика в координатах заготовки с учётом поворота детали (скаты): обратный поворот, потом from3 */
@@ -758,25 +778,41 @@ function unxform(p, q) {
 }
 const solidW = (p, S, q) => { const r = S.from3(unxform(p, q)); return solidAt(S, r[0], r[1], r[2]); };
 /* Скаты: сеткой точек проверяем то, что не ловят коробки: шипы боковин стоят в прорезях скатов (дерево не пересекается,
-   по ширине шипа вплотную), зубья гребёнки на коньке не пересекаются и закрывают конёк, нижняя пласть лежит на боковине. */
+   по ширине шипа вплотную) и не торчат над скатом; на коньке стык на ус: скаты не пересекаются, стык закрыт по всей
+   толщине, выше конька ничего нет; шканты целиком в дереве. */
 function roofChecks(M) {
-  const out = [], L = M.L, W = P.W, ts = T.ts, tp = T.tp, Dp = P.D + tp, R = M.roof, g = id => M.parts.find(p => p.id === id);
+  const out = [], L = M.L, W = P.W, ts = T.ts, tp = T.tp, tf = T.tf, Dp = P.D + tp, R = M.roof, g = id => M.parts.find(p => p.id === id), tn = Math.tan(L.th), cs = Math.cos(L.th);
   const parts = ['sideL', 'sideR', 'roofL', 'roofR'].map(g), S = new Map(parts.map(p => [p.id, boardShape(p)])), sol = (p, q) => solidW(p, S.get(p.id), q);
-  let overlap = 0, n = 0, loose = 0, tabs = 0;
+  const top = x => L.t0 + (Math.min(x, W - x) + ts)*tn + tf/cs;   // верхняя пласть ската над точкой x
+  let overlap = 0, n = 0, loose = 0, tabs = 0, proud = 0, flush = 0, fl = 0;
   [['sideL', 'roofL', -ts, 0], ['sideR', 'roofR', W, W + ts]].forEach(([sid, rid, x0, x1]) => { const sp = g(sid), rp = g(rid);
-    for (let x = x0 + .05; x < x1; x += .1) for (let y = L.t0 - 1.95; y < R.rtTop; y += .1) for (let z = -tp + .05; z < Dp; z += .2) {
-      const q = [x, y, z]; if (!sol(sp, q)) continue; n++; if (sol(rp, q)) overlap++; }
+    for (let x = x0 + .05; x < x1; x += .1) for (let y = L.t0 - 1.95; y < R.rtTop + .5; y += .05) for (let z = -tp + .05; z < Dp; z += .2) {
+      const q = [x, y, z]; if (!sol(sp, q)) continue; n++; if (sol(rp, q)) overlap++; if (y > top(x) + .01) proud++; }
     R.RT.forEach(([a, b]) => { tabs++; const za = a - tp, zb = b - tp;
-      for (let k = 1; k < 10; k++) { const x = x0 + (x1 - x0)*k/10;
-        const yU = L.t0 + (Math.min(x, W - x) + ts)*Math.tan(L.th) + T.tf/2/Math.cos(L.th);   // середина толщины ската над точкой x
-        [za - .05, zb + .05].forEach(z => { if (!sol(rp, [x, yU, z])) loose++; }); } }); });
-  out.push({c:!overlap && !loose && tabs === 6, t:`Скаты лежат на боковинах: ${tabs} шипов на верхних краях боковин проходят сквозь прорези скатов, по ширине шипа вплотную; дерево боковин и скатов нигде не пересекается (${n} точек)` + (overlap || loose ? ` — пересечений ${overlap}, неплотно ${loose}.` : '.')});
-  // конёк: в каждом промежутке гребёнки середину ромба пересечения скатов закрывает ровно один скат, по очереди; скаты не пересекаются
-  const rl = g('roofL'), rr = g('roofR'), yc = (L.yu + L.apex)/2; let alt = true, cover = true, ov = 0, m = 0;
-  for (let i = 0; i < R.nF; i++) { const z = -tp + (i + .5)*R.fw, a = sol(rl, [W/2, yc, z]), b = sol(rr, [W/2, yc, z]); if (a === b) cover = false; if (a !== (i % 2 === 0)) alt = false; }
-  for (let x = W/2 - 2; x <= W/2 + 2; x += .1) for (let y = L.yu - .5; y <= L.roof + .1; y += .1) for (let z = -tp + .05; z < Dp; z += .25) { const v = z + tp; if (Math.abs(v - Math.round(v/R.fw)*R.fw) < .02) continue;   // общая грань зубьев — касание, не пересечение
-    const q = [x, y, z]; if (sol(rl, q)) { m++; if (sol(rr, q)) ov++; } }
-  out.push({c:cover && alt && !ov, t:`Конёк на гребёнке: ${R.nF} зуба по ${fmt(R.fw)} см, зубья левого и правого ската чередуются и закрывают конёк, скаты не пересекаются (${m} точек); оба ската — одна заготовка` + (ov ? ` — пересечений ${ov}.` : '.')});
+      for (let k = 1; k < 10; k++) { const x = x0 + (x1 - x0)*k/10, yU = top(x) - tf/2/cs;   // середина толщины ската над точкой x
+        [za - .05, zb + .05].forEach(z => { if (!sol(rp, [x, yU, z])) loose++; });
+        fl++; if (!sol(sp, [x, top(x) - .03, (za + zb)/2])) flush++; } }); });   // верх шипа доходит до верхней пласти ската
+  out.push({c:!overlap && !loose && !proud && !flush && tabs === 6, t:`Скаты лежат на боковинах: ${tabs} шипов на верхних краях боковин проходят сквозь прорези скатов, по ширине шипа вплотную; дерево боковин и скатов нигде не пересекается (${n} точек), верх шипов заподлицо со скатом, над скатом ничего не выступает` + (overlap || loose || proud || flush ? ` — пересечений ${overlap}, неплотно ${loose}, выступает ${proud}, не доходит ${flush}.` : '.')});
+  // конёк: стык на ус по x = W/2; скаты не пересекаются, стык закрыт от нижней пласти до верха, выше конька нет ни одной детали
+  const rl = g('roofL'), rr = g('roofR'); let ov = 0, m = 0, gap = 0, gn = 0, above = 0, apexMax = -Infinity;
+  for (let x = W/2 - 2 + .05; x < W/2 + 2; x += .1) for (let y = L.yu - .5; y <= L.apex + .5; y += .05) for (let z = -tp + .05; z < Dp; z += .25) {
+    const q = [x, y, z], a = sol(rl, q), b = sol(rr, q); if (a || b) m++; if (a && b) ov++; if ((a || b) && y > L.apex + .005) above++; }
+  for (let y = L.yu + .03; y < L.apex - .03; y += .05) for (let z = -tp + .05; z < Dp; z += .25) { gn++; if (!sol(rl, [W/2 - .03, y, z]) || !sol(rr, [W/2 + .03, y, z])) gap++; }
+  M.parts.forEach(p => { if (p.cat === 'decor' || p.cat.startsWith('light') || p.pup) return; verts(p).forEach(q => { if (q[1] > apexMax) apexMax = q[1]; }); });
+  // шканты: точки по поверхности цилиндра — каждая в дереве своего ската
+  let dIn = 0, dOut = 0, dMin = Infinity;
+  M.parts.filter(p => p.dowel).forEach(p => { const {c, r, l} = p.dowel;
+    for (let i = 0; i <= 20; i++) for (let k = 0; k < 16; k++) { const x = c[0] - l/2 + .005 + (l - .01)*i/20 + (i === 10 ? .01 : 0), a = k/16*2*Math.PI, q = [x, c[1] + r*Math.cos(a), c[2] + r*Math.sin(a)];
+      const rp = x < W/2 ? rl : rr; if (sol(rp, q)) dIn++; else dOut++; }
+    // наименьший слой дерева над и под шкантом: сверху — у дальнего конца, снизу — у стыка
+    dMin = Math.min(dMin, top(W/2 - l/2) - (c[1] + r), c[1] - r - L.yu); });
+  const nd = M.parts.filter(p => p.dowel).length;
+  // одна заготовка: правый скат — левый, повёрнутый на 180° в своей плоскости (контур, прорези, скос снизу)
+  const r180 = pl => JSON.stringify(pl.map(q => [Math.round((R.Lb - q[0])*1e4), Math.round((M.Dc - q[1])*1e4)]).sort()), s0 = pl => JSON.stringify(pl.map(q => [Math.round(q[0]*1e4), Math.round(q[1]*1e4)]).sort());
+  const same = r180(rl.face.outline) === s0(rr.face.outline) && rl.face.prims.every((pr, i) => r180(pr.pts) === s0(rr.face.prims[i].pts)) && !!rl.face.bevel && !!rr.face.bevel && rl.face.bevel.at === rr.face.bevel.at && rl.face.bevel.k === rr.face.bevel.k;
+  out.push({c:!ov && !gap && !above && apexMax <= L.roof + .005 && !dOut && nd === R.dowel.n && dMin > .1 && same,
+    t:`Конёк без выступов: скаты стыкуются на ус по середине, верхние пласти сходятся в линию конька на +${fmt(L.apex)}; скаты не пересекаются (${m} точек), стык закрыт по всей толщине (${gn} точек), выше конька нет ни одной детали. ${nd} шканта Ø${fmt(R.dowel.d*10)} × ${fmt(R.dowel.l*10)} мм целиком в дереве, слой дерева вокруг не меньше ${fmt(dMin*10)} мм. Оба ската — одна заготовка` +
+      (ov || gap || above || dOut || apexMax > L.roof + .005 ? ` — пересечений ${ov}, щель ${gap}, выше конька ${above} (верх деталей +${fmt(apexMax)}), шканты наружу ${dOut}.` : '.')});
   // верх сцены: треугольник под скатами открыт спереди, высота до конька по схеме
   out.push({c:Math.abs(L.roof - L.f2 - (P.hA + P.hRoof)) < .01, t:`Верхняя сцена с открытым треугольником: от пола до карниза ${fmt(P.hA)}, до верха конька ${fmt(L.roof - L.f2)}, скаты под углом ${fmt(L.th*180/Math.PI)}°.`});
   return out;
@@ -896,11 +932,12 @@ const STEPS = [
      'Сверху надеть правую боковину канавками внутрь, совместить все шесть шипов и осадить киянкой через брусок. Гнёзда вплотную: если шип не идёт, подшкурить шип, а не гнездо.',
      'Разобрать, нанести ПВА в гнёзда и на шипы, собрать снова и стянуть струбцинами или ремнём. Проверить, что диагонали фасада равны. Вытекший клей стереть сразу.',
      'Когда клей высохнет, торцы шипов снаружи зашкурить заподлицо с боковинами.']},
-  {t:'Скаты', ids:['roofL','roofR'], types:['roof'],
-   text:'Два одинаковых ската ложатся на боковины: шипы боковин проходят сквозь прорези, на коньке скаты сцеплены гребёнкой. Крышки нет — треугольник под скатами остаётся частью верхней сцены.',
-   do:['Насухо: надеть левый скат прорезями на шипы левой боковины, правый — на шипы правой (это та же заготовка, повёрнутая на 180°). Зубья одного ската должны войти в пазы другого.',
-     'Скаты держат верх боковин вместо крышки, поэтому до клея проверить, что боковины стоят отвесно и корпус не перекошен.',
-     'Разобрать, ПВА на шипы, в прорези и на зубья, собрать и стянуть ремнём через конёк. Торцы шипов боковин и зубьев, которые выступают над скатами, после высыхания зашкурить вровень.']},
+  {t:'Скаты', ids:['roofL','roofR'].concat(Array.from({length:T.roof.dowel.n}, (_, i) => 'dowel' + i)), types:['roof'],
+   text:'Два одинаковых ската склеиваются на коньке на ус, на скрытых шкантах, и готовой крышей ложатся на боковины: шипы боковин проходят сквозь прорези. Над скатами ничего не торчит. Крышки нет — треугольник под скатами остаётся частью верхней сцены.',
+   do:['Скосить торцы скатов у конька и просверлить отверстия под шканты (см. карточку «Скат»). Насухо приложить скаты торец в торец со шкантами: стык смыкается без щели, верхние пласти сходятся в одну линию.',
+     'Склеить скаты на столе: ПВА на торцы и в отверстия, шканты, выставить угол по шаблону из обрезка (или прямо на корпусе, насухо). Вытекший клей стереть, дать высохнуть.',
+     'Скаты держат верх боковин вместо крышки, поэтому до клея проверить, что боковины стоят отвесно и корпус не перекошен. Крышу опустить сверху ровно вниз: прорези наденутся на шипы обеих боковин сразу.',
+     'Снять, ПВА на шипы и в прорези, опустить снова и прижать грузом. После высыхания верх шипов боковин сострогать заподлицо со скатом (снаружи он чуть выше). Конёк шкурить не нужно: стык ровный.']},
   {t:'Фартук и пояс', ids:['apron','frieze'], types:['apron','frieze'],
    text:'Две фасадные планки надеваются спереди на шипы и закрывают зоны рук и торцы панелей. Выше пояса фасад открыт.',
    do:['Фартук — к дну, пояс — к потолку нижней сцены. Каждую планку надеть спереди: передние шипы панели входят в окна или вырезы планки, а шипы на концах планки — в вырезы на переднем крае боковин.',

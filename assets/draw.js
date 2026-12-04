@@ -207,7 +207,7 @@ function buildFront(open) {
   ops.sort((a, b) => b.d - a.d).forEach(o => o.f());
   const bx0 = open ? -ts - dw : -ts, bx1 = open ? W + ts + dw : W + ts;
   S.line(bx0 - f*9.5, 0, bx1 + f*2, 0, 'ground', 'g');
-  const yd = M.parts.find(p => p.id === 'doorL').b, xTip = W/2 + M.roof.uL*Math.cos(L.th) - (W/2 + ts + M.roof.ov*Math.cos(L.th)) - T.tf*Math.sin(L.th);   // торец зуба левого ската — самая высокая точка
+  const yd = M.parts.find(p => p.id === 'doorL').b, xTip = W/2;   // конёк: стык скатов на ус, верхние пласти сходятся по середине
   S.dimV(yd.y0, yd.y1, bx0 - f*1.6, 'створка ' + fmt(M.dhc), {from:open ? bx0 : -ts + dw});
   levelChain(S, L, bx0 - f*4.2, y => y === 0 ? bx0 : y === L.roof ? xTip : -ts);
   let y = L.roof + f*1.8;
@@ -285,8 +285,9 @@ const SPEC = {
   roof:{rep:'roofL', view:'top', outline:FACE, ords:c => { const xs = [], ys = [];
       c.outline.forEach(q => { xs.push(X(q)); ys.push(Y(q)); });
       c.prims.forEach(p => { const e = ext(p.pts); xs.push(X(e.minU), X(e.maxU)); ys.push(Y(e.minV), Y(e.maxV)); }); return {xs, ys}; },
-    notes:c => { const R = c.M.roof, L = c.M.L, q = c.fc([R.uL, R.fw/2]), r = c.fc([R.uS, R.fw*1.5]);
-      return [{x:q[0], y:q[1], text:`длинный зуб гребёнки: заходит за конёк, ${R.nF/2} шт`}, {x:r[0], y:r[1], text:`короткий конец: паз под зуб другого ската`},
+    notes:c => { const R = c.M.roof, L = c.M.L, deg = fmt(L.th*180/Math.PI), q = c.fc([R.Lb, (R.dwZ[0] + V.T.tp)]), r = c.fc([R.Lb, c.M.Dc/2 + (R.dwZ[1] - R.dwZ[0])/2]);
+      return [{x:q[0], y:q[1], text:`отверстия под шканты Ø${fmt(R.dowel.d*10)} в торце, горизонтально, ${R.dowel.n} шт`},
+        {x:r[0], y:r[1], text:`конёк: торец скосить на ${deg}°, снизу клин ${fmt(R.bev*10)} мм`},
         {x:0, y:c.fc([0, R.RT[0][1] + 1])[1], text:`нижний край: свес ${fmt(R.ov)} за боковину; скат под ${fmt(L.th*180/Math.PI)}°`}]; }},
   'back-lower':{rep:'backL', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы потолка, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
   'back-upper':{rep:'backU', view:'front', outline:FACE, ords:c => backOrds(c), notes:c => tabNote((a, b, n) => `шипы ${a} × ${b} снизу, вклеиваются в середину пола, ${n} шт`, 'tab', 'bf')(c).concat(tabNote((a, b, n) => `шипы ${a} × ${b} сверху, входят в вырезы крышки, ${n} шт`, 'tab', 'bc')(c)).concat(SIDETAB(c))},
