@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Черновик: вертепный ящик по финальным схемам, на согласование.">
+<title>Черновики · Вертепный ящик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+.draft-badge{display:inline-block;padding:2px 10px;border:1.5px dashed var(--ink-3);border-radius:999px;font:500 12px/1.6 "JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.draft-list li{margin-block:4px}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="brand" href="index.html">Вертепный ящик</a>
+  <a class="l" href="index.html">Обзор</a>
+  <a class="l" href="parts.html">Детали</a>
+  <a class="l" href="assembly.html">Сборка</a>
+</div></nav>
+<div class="wrap">
+<header class="page">
+  <div class="eyebrow"><span class="draft-badge">черновик</span> · на согласование, 4 декабря</div>
+  <h1>Черновики</h1>
+  <p class="muted">Ящик по финальным схемам Маши: дом 12 / 48 / 36, открытый треугольник под скатами, арки 10 × 20 с плечиками, новые полы. Ниже — 3D, общие виды, полы и то, что пришлось додумать самим. Всё считается из той же модели, что и остальной сайт.</p>
+  <div class="stats" id="stats"></div>
+</header>
+
+<section>
+  <div class="sec-head"><h2>3D</h2><p>Вращать пальцем, приближать щипком.</p></div>
+  <div class="model">
+    <div class="viewer" id="viewer">
+      <div class="vbar">
+        <button type="button" data-view="free" aria-pressed="true">Свободно</button>
+        <button type="button" data-view="front" aria-pressed="false">Фасад</button>
+        <button type="button" data-view="section" aria-pressed="false">Разрез</button>
+        <button type="button" data-view="planU" aria-pressed="false">План верх</button>
+        <button type="button" data-view="planL" aria-pressed="false">План низ</button>
+      </div>
+      <div class="vinfo"><span class="pick" id="pick" hidden></span><span id="hint">створки открыты</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>Общие виды</h2></div>
+  <div class="sheets">
+    <figure class="sheet"><div class="sheet-head"><div class="t"><span class="no">Л1</span><h3>Фасад</h3></div>
+      <button type="button" id="frontDoors" aria-pressed="false">створки закрыты</button></div>
+      <div class="sheet-body"><svg class="dw" id="sv-front" role="img" aria-label="Фасад"></svg></div></figure>
+    <figure class="sheet"><div class="sheet-head"><div class="t"><span class="no">Л2</span><h3>Разрез сбоку</h3></div></div>
+      <div class="sheet-body"><svg class="dw" id="sv-section" role="img" aria-label="Разрез"></svg></div></figure>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>Полы, скат, задник</h2><p>Вид сверху: зритель внизу, кукловоды вверху. Подробные листы — в разделе <a href="parts.html">Детали</a>.</p></div>
+  <div class="sheets">
+    <figure class="sheet"><div class="sheet-head"><div class="t"><h3>Пол нижней сцены</h3></div></div><div class="sheet-body"><svg class="dw" id="sv-fl"></svg></div></figure>
+    <figure class="sheet"><div class="sheet-head"><div class="t"><h3>Пол верхней сцены</h3></div></div><div class="sheet-body"><svg class="dw" id="sv-fu"></svg></div></figure>
+    <figure class="sheet"><div class="sheet-head"><div class="t"><h3>Задник верхней сцены</h3></div></div><div class="sheet-body"><svg class="dw" id="sv-bu"></svg></div></figure>
+    <figure class="sheet"><div class="sheet-head"><div class="t"><h3>Скат</h3></div></div><div class="sheet-body"><svg class="dw" id="sv-roof"></svg></div></figure>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>Что изменилось</h2></div>
+  <div class="two">
+    <div class="card"><h3>По схемам</h3><ul class="plain draft-list">
+      <li>Высоты снизу вверх 12 / 36 / 12 / 36: у каждой сцены своя полоса 12 под руку. Корпус 60 × 30 × 96.</li>
+      <li>Крышки и фронтона нет. Треугольник под скатами — часть верхней сцены, спереди открыт.</li>
+      <li>Створки сверху повторяют скаты: закрытый ящик — домик.</li>
+      <li>Арки-проходы 10 × 20 с плечиками на высоте 14.</li>
+      <li>Рельс на обоих этажах — полукруг от арки до арки, делит пол на две доски. Внизу ещё два косых выреза от овальных проёмов у передних углов и щель к рампе.</li>
+    </ul></div>
+    <div class="card"><h3>Додумали сами — проверь</h3><ul class="plain draft-list">
+      <li>Карниз на 24 от пола верхней сцены, скаты +12 до конька, угол около 19°.</li>
+      <li>Скаты — фанера 10 мм, лежат на шипах боковин, на коньке гребёнка. Оба ската — одна заготовка.</li>
+      <li>Звезды больше нет: она была во фронтоне.</li>
+      <li>Овальные проёмы 9 × 7 (целые эллипсы, не полуэллипсы).</li>
+      <li>Проёма и провала трона нет: на схеме его нет. Трон — просто декор.</li>
+      <li>Подставка 75 (обычный стол), чтобы глаза кукловодов остались на прежней высоте.</li>
+    </ul></div>
+  </div>
+  <p class="muted" id="chk"></p>
+</section>
+
+<footer><div>Вертепный ящик · черновик · <a href="index.html">на главную</a></div></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/viewer.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(function () {
+'use strict';
+const {$} = SITE, {fmt} = V;
+Object.assign(V.P, V.DEF);   // черновик всегда по размерам модели; сохранённые ползунки главной не трогаем
+const M = V.model(180), L = M.L;
+$('#stats').innerHTML = [
+  [`${fmt(M.Wout)} × ${fmt(M.Dc)} × ${fmt(M.Hc)}`, 'корпус Ш × Г × В'],
+  [`${fmt(L.t0 - L.f2)} + ${fmt(L.roof - L.t0)}`, 'верхняя сцена: до карниза + скаты'],
+  [`${fmt(L.th*180/Math.PI)}°`, 'наклон скатов'],
+  [fmt(L.roof), 'до конька с подставкой']
+].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+let open = false;
+VD.front($('#sv-front'), open); VD.section($('#sv-section'));
+[['#sv-fl', 'floor-lower'], ['#sv-fu', 'floor-upper'], ['#sv-bu', 'back-upper'], ['#sv-roof', 'roof']].forEach(([s, id]) => VD.part($(s), id, false));
+$('#frontDoors').addEventListener('click', e => { open = !open; e.currentTarget.setAttribute('aria-pressed', String(open)); e.currentTarget.textContent = open ? 'створки открыты' : 'створки закрыты'; VD.front($('#sv-front'), open); });
+const CH = V.checks(M), nok = CH.filter(c => c.c).length;
+$('#chk').textContent = `Проверки конструкции: ${nok} из ${CH.length}` + (nok === CH.length ? ' — всё сходится.' : ' — есть замечания, см. главную.');
+const view = VV.create($('#viewer'), {mode:'full', onPick: p => { const el = $('#pick'); if (!p) { el.hidden = true; $('#hint').hidden = false; return; }
+  el.textContent = p.name; el.hidden = false; $('#hint').hidden = true; }});
+if (view) document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); view.preset(b.dataset.view); }));
+})();
+</script>
+</body>
+</html>
